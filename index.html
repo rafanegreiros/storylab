@@ -5567,13 +5567,34 @@ function _regrasMarca() {
   return p.length ? `\n- PROIBIDO no texto (perfil da marca): ${p.map(t => `"${t}"`).join(', ')}.` : '';
 }
 
+// Crédito: só cita uma fonte externa quando o INSUMO veio dela (link lido ou notícia de "Em alta agora").
+// Texto próprio, tema digitado ou imagem não são atribuídos a terceiros, mesmo com pesquisa na web.
+function _fonteDoInsumo() {
+  const f = (S.sources || [])[0];
+  if (!f || !(f.titulo || f.veiculo)) return null;
+  if (S.isUrl && /^FONTE:/.test(S.insumoFinal || '')) return f;                       // link lido
+  if (S.trendSource ? f.url === S.trendSource.url : f.gancho) return f;               // notícia em alta
+  return null;
+}
+function _creditoInsumo() {
+  const f = _fonteDoInsumo();
+  if (!f) return '';
+  const tit = (f.titulo || '').trim(), vei = (f.veiculo || '').trim();
+  return `Produzido com ajuda de IA a partir de: ${tit || vei}${tit && vei ? ' — ' + vei : ''}`;
+}
+// A marca não informa material para enviar: CTA que promete entrega vira um pedido de salvar.
+const CTA_PROMESSA_RE = /\b(receb\w*|ganh\w*|baix\w*)\b|\b(te|lhe) (envio|mando)\b|\b(no|pelo|via) (direct|dm|inbox)\b|\bna bio\b|\blink\b|checklist|e-?book|\bpdf\b|planilha|\bmaterial\b/i;
+function _ctaSeguro(cta) {
+  const t = (cta || '').trim();
+  if (!t || !CTA_PROMESSA_RE.test(_plainText(t))) return t;
+  return '**Salve** para rever quando precisar';
+}
+const CTA_REGRA = `UMA única ação curta (máx. 9 palavras), específica do tema, que o leitor faz no próprio post: salvar, enviar a alguém ou comentar a opinião dele. Ex.: "**Salve** para revisar antes do próximo rebranding", "Comente: sua marca **promete** o quê?", "Envie para quem vai **mudar o logo**". PROIBIDO prometer material ou entrega (checklist, guia, e-book, diagnóstico, link, "receba no direct", "na bio"): a marca não informou que tem esse material. Marque a palavra-chave com **.`;
+
 async function runRoteiro() {
   document.getElementById('primary-btn').disabled = true;
   const pf = PROFUNDIDADES[S.profundidade || 'padrao'];
   startStepLoading({ etapa: 1, total: 2, label: 'Escrevendo o roteiro', modo: 'roteiro', estSeg: 35 });
-  const fonte = (S.sources || [])[0];
-  const fonteTitulo = fonte ? (fonte.titulo || '').replace(/"/g, '') : '';
-  const fonteVeiculo = fonte ? (fonte.veiculo || '').replace(/"/g, '') : '';
   const prompt = `Você é editor-chefe de um perfil editorial no Instagram. Escreva o TEXTO COMPLETO de um carrossel em blocos, a partir do material abaixo.
 
 ${_roteiroContext()}
@@ -5584,8 +5605,8 @@ A Direção da espinha indica a ORDEM da história: agrupe os movimentos dela ne
 ${ROTEIRO_REGRAS}${_regrasMarca()}
 - "conclusao": fechamento em 1 a 2 frases que amarra a tese (não é CTA), no máximo 25 palavras.
 - "fechamento": 1 frase curta que complementa a conclusão SEM pedir ação (ou string vazia).
-- "cta": UMA única ação, curta (máx. 9 palavras) e específica do tema, coerente com o funil — ex.: "Comente **GUIA** e receba o passo a passo no direct", "Salve para revisar antes da próxima consulta". Marque a palavra-chave com **.
-- "credito": ${fonte ? `"Produzido com ajuda de IA a partir de: ${fonteTitulo}${fonteVeiculo ? ' — ' + fonteVeiculo : ''}"` : 'deixe vazio'}
+- "cta": ${CTA_REGRA}
+- "credito": deixe vazio (o sistema preenche).
 
 Responda SOMENTE com JSON válido:
 {"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","fechamento":"","cta":"","credito":""}`;
@@ -5593,6 +5614,8 @@ Responda SOMENTE com JSON válido:
     const data = extractJSON(await callClaude(prompt, 4000, 4, 150000));
     if (!data.blocos?.length) throw new Error('O roteiro veio vazio. Tente novamente.');
     await finishStepLoading();
+    data.cta = _ctaSeguro(data.cta);
+    data.credito = _creditoInsumo();
     S.roteiro = data;
     S.roteiroCompleto = null;
     S.cardCount = 'auto';
@@ -5655,17 +5678,19 @@ function paginarRoteiro(r, wanted) {
 async function condensarRoteiro(nBlocos) {
   const base = S.roteiroCompleto || S.roteiro;
   startStepLoading({ etapa: 1, total: 2, label: `Condensando em ${nBlocos + 2} cards`, modo: 'condensar', estSeg: 12 });
-  const prompt = `Reescreva o roteiro abaixo em EXATAMENTE ${nBlocos} bloco(s), cada um com 1 parágrafo de 35 a 55 palavras. Preserve os fatos mais fortes, as fontes e a sequência lógica. Mantenha conclusao, cta e credito.
+  const prompt = `Reescreva o roteiro abaixo em EXATAMENTE ${nBlocos} bloco(s), cada um com 1 parágrafo de 35 a 55 palavras. Preserve os fatos mais fortes, as fontes e a sequência lógica. Mantenha conclusao e cta (cta: ${CTA_REGRA}).
 ${ROTEIRO_REGRAS}${_regrasMarca()}
 
 ROTEIRO COMPLETO (JSON):
-${JSON.stringify({ blocos: base.blocos, conclusao: base.conclusao, fechamento: base.fechamento, cta: base.cta, credito: base.credito })}
+${JSON.stringify({ blocos: base.blocos, conclusao: base.conclusao, fechamento: base.fechamento, cta: base.cta })}
 
 Responda SOMENTE com JSON no mesmo formato:
-{"blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","cta":"","credito":""}`;
+{"blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","cta":""}`;
   const data = extractJSON(await callClaude(prompt, 2500, 4, 150000));
   if (!data.blocos?.length) throw new Error('Não foi possível condensar o roteiro.');
   await finishStepLoading();
+  data.cta = _ctaSeguro(data.cta || base.cta);
+  delete data.credito;
   S.roteiro = { ...base, ...data };
   const completo = S.roteiroCompleto;
   await revisarRoteiro({ etapa: 2, total: 2 });
@@ -11450,26 +11475,62 @@ function _montarDescricao(desc, credito) {
   return credito ? `${texto}\n\n${credito.trim()}` : texto;
 }
 
+// Hashtag sem espaço nem pontuação: "Identidade Visual" → #IdentidadeVisual
+function _hashtag(h) {
+  const w = String(h || '').replace(/^#+/, '').trim().split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
+  if (!w.length) return '';
+  return '#' + (w.length > 1 ? w.map(x => x[0].toUpperCase() + x.slice(1)).join('') : w[0]);
+}
+// CTA que está no card final (pode ter sido editado); senão o do roteiro
+function _ctaDoCarrossel() {
+  const c = [...(S.cards || [])].reverse().find(c => c.cta?.visible && c.cta.text);
+  return _plainText(c ? c.cta.text : (S.roteiro?.cta || '')).trim();
+}
+
 async function generatePostContent() {
   const e = S.espinha; const h = S.selectedHeadline; const t = S.triagem;
   if (!e || !h || !t) return;
   const descEl = document.getElementById('post-descricao');
   const commEl = document.getElementById('post-comentario');
 
-  const prompt = `Crie para Instagram com base no carrossel:
-Headline: ${h.l1} ${h.l2}
-Tema: ${t.tema_central} | Hook: ${e.hook} | Tom: ${S.tom}
-Não escreva linha de crédito nem cite a fonte no fim: o sistema acrescenta isso depois. Não repita frases.
+  const cardsTxt = (S.cards || []).map((c, i) => `${i + 1}. ${_plainText(c.title?.text || '')}${c.body?.text ? ' — ' + _plainText(c.body.text) : ''}`).join('\n').substring(0, 5000);
+  const provas = _provasList().filter(p => p.uso !== 'fora')
+    .map(p => `- ${p.manchete_pt ? p.manchete_pt + ' → ' : ''}${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n');
+  const cta = _ctaDoCarrossel();
+
+  const prompt = `Escreva a descrição e o primeiro comentário de um post de Instagram (carrossel). Tom: ${S.tom}.
+
+TEXTO DOS CARDS (é o conteúdo do post):
+${cardsTxt}
+${provas ? `\nPROVAS (dados pesquisados, com fonte):\n${provas}\n` : ''}
+INSUMO ORIGINAL (trecho):
+"${(S.insumoFinal || S.insumo || '').substring(0, 1500)}"
+
+REGRAS DE VERDADE (obrigatórias):
+- Use SOMENTE fatos, nomes, números e cenas que estão nos CARDS, nas PROVAS ou no INSUMO. Não acrescente nada.
+- PROIBIDO inventar consequências, cenas ou detalhes ("as filas continuaram", "o app travava", "o atendimento seguia igual") se não estão escritos acima.
+- PROIBIDO inventar experiência pessoal em 1ª pessoa ("já vi", "já atendi", "na minha experiência", "um cliente meu") e números que não estão acima.
+- Na dúvida, escreva uma leitura de opinião clara sobre o que os cards já dizem, sem fato novo.
+
+FORMATO:
+- "descricao": até 120 palavras. Abre com um gancho forte tirado dos cards e resume a ideia central. NÃO escreva chamada para ação, hashtags, nem linha de crédito ou fonte no fim: o sistema acrescenta. Não repita frases.
+- "primeiro_comentario": até 3 linhas, sem hashtags. Uma pergunta aberta ao público sobre o tema OU um complemento que já está nos cards. Nada de vivência pessoal inventada.
+- "hashtags": 2 ou 3 hashtags do tema, cada uma UMA palavra só, sem espaço (ex.: "IdentidadeVisual", "Branding").
 
 JSON sem markdown:
-{"descricao":"texto do post max 150 palavras, hook forte, CTA para salvar, 2-3 hashtags","primeiro_comentario":"comentário do autor, curto e humano, max 3 linhas, sem hashtags"}`;
+{"descricao":"","primeiro_comentario":"","hashtags":["",""]}`;
 
   try {
     const data = extractJSON(await callClaude(prompt, 800));
-    S.postDescricao = _montarDescricao(data.descricao || '', S.roteiro?.credito);
+    // A IA não escreve CTA nem hashtags: tira linhas de hashtag que tenham escapado
+    const corpo = String(data.descricao || '').split('\n').filter(l => !/^\s*#/.test(l)).join('\n').trim();
+    const tags = [...new Set((data.hashtags || []).map(_hashtag).filter(Boolean))].slice(0, 3).join(' ');
+    const desc = [corpo, cta, tags].filter(Boolean).join('\n\n');
+    S.postDescricao = _montarDescricao(desc, S.roteiro?.credito);
     S.postComentario = data.primeiro_comentario || '';
     if (descEl) descEl.textContent = S.postDescricao;
     if (commEl) commEl.textContent = S.postComentario;
+    autoSave();
   } catch(err) {
     if (descEl) descEl.textContent = 'Erro ao gerar.';
     if (commEl) commEl.textContent = 'Erro ao gerar.';
