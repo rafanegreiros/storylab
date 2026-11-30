@@ -6461,6 +6461,8 @@ function _buildCardsV2(items, tpl, b) {
     }
     if (it.boxManual && card.bg.boxMode) Object.assign(card.bg, { boxY: it.boxManual.boxY, boxH: it.boxManual.boxH, boxManual: { ...it.boxManual } });
     _ensureContrast(card); _balanceTextCard(card, tpl);
+    // Foto como fundo inteiro (capa/fechamento de família com foto): escurece na medida da foto
+    if (it.imageSrc && !card.bg.boxMode) { card.bg.photoLum = it.photoLum != null ? it.photoLum : null; _shadeFullPhoto(card); }
     if (card.textAnchor === 'split') _splitLead(card);
     fitCardText(card); _limitTitleLines(card);
     if (card.textAnchor === 'split') _growSplitTitle(card);
@@ -10084,6 +10086,7 @@ function clearBgVideo(idx) {
   card.bg.videoSrc    = null;
   card.bg.videoBlobKey = null;
   card.bg.type = 'solid';
+  _unshadeFullPhoto(card);
   refreshCard(idx); renderCardSidebar();
 }
 
@@ -10378,6 +10381,64 @@ function _photoIntoBox(card) {
   fitCardText(card); _layoutBoxText(card);
 }
 
+// ── Foto/vídeo como fundo inteiro (capa, fechamento/CTA): garante leitura do texto ──
+// Mede o quanto a foto é clara na faixa onde o texto fica (0–255, pixels mais claros)
+function _photoLum(src, anchor) {
+  try {
+    const w = 40, h = 50, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    // Mesmo recorte do card (4:5, centralizado)
+    const iw = src.width, ih = src.height, s = Math.max(w / iw, h / ih);
+    ctx.drawImage(src, (w - iw * s) / 2, (h - ih * s) / 2, iw * s, ih * s);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const y0 = anchor === 'bottom' ? Math.floor(h * 0.4) : anchor === 'top' ? 0 : Math.floor(h * 0.15);
+    const y1 = anchor === 'bottom' ? h : anchor === 'top' ? Math.ceil(h * 0.6) : Math.ceil(h * 0.85);
+    const v = [];
+    for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      v.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    }
+    v.sort((a, b) => a - b);
+    return Math.round(v[Math.floor(v.length * 0.9)] || 255);
+  } catch (e) { return 255; }
+}
+function _shadeFullPhoto(card) {
+  const media = card.bg.type === 'image' ? !!card.bg.imageSrc : card.bg.type === 'video' ? !!card.bg.videoSrc : false;
+  if (!media || card.bg.boxMode) return;
+  const ov = card.overlay;
+  // Guarda o visual de antes para voltar ao remover a foto
+  if (!card.bg.autoShade) card.bg.autoShade = { overlay: { ...ov }, title: card.title.color, body: card.body.color, kicker: card.kicker?.color };
+  // Escurecimento mínimo na faixa do texto: o pixel claro da foto vira cinza ≤ 100 (texto branco com contraste ≥ 4,5)
+  const lum = card.bg.photoLum != null ? card.bg.photoLum : 255;
+  const a = Math.max(0.3, Math.min(0.75, 1 - 100 / Math.max(lum, 1)));
+  const r2 = n => Math.round(n * 100) / 100;
+  const anchor = card.textAnchor;
+  if (anchor === 'bottom' || anchor === 'top') {
+    // Degradê: mais escuro onde o texto está, foto mais aparente do outro lado
+    Object.assign(ov, { visible: true, color: '#000000', direction: anchor === 'bottom' ? 'bottom-up' : 'top-down',
+      opacityStart: r2(Math.min(0.92, a + 0.2)), opacityEnd: r2(Math.max(0.1, a - 0.2)), reach: 100 });
+  } else {
+    Object.assign(ov, { visible: true, color: '#000000', direction: 'bottom-up', opacityStart: r2(a), opacityEnd: r2(a), reach: 100 });
+  }
+  // Texto escuro some na foto escurecida: troca por branco (cor da marca que já lê bem fica)
+  // Precisa ser mais claro que a foto escurecida (cinza 100) e ter contraste com ela
+  const shaded = [100, 100, 100];
+  const lumOf = rgb => 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+  const fix = (col, min) => { const c = _hexRgb(col); return (c && lumOf(c) > 100 && _contrastRatio(c, shaded) >= min) ? col : '#ffffff'; };
+  card.title.color = fix(card.title.color, 3);
+  card.body.color = fix(card.body.color, 4.5);
+  if (card.kicker && card.kicker.color) card.kicker.color = fix(card.kicker.color, 3);
+}
+function _unshadeFullPhoto(card) {
+  const s = card.bg.autoShade;
+  if (!s) return;
+  card.overlay = { ...card.overlay, ...s.overlay };
+  card.title.color = s.title; card.body.color = s.body;
+  if (card.kicker && s.kicker != null) card.kicker.color = s.kicker;
+  card.bg.autoShade = null; card.bg.photoLum = null;
+}
+
 function setTextAnchor(idx, a) {
   const c = S.cards[idx];
   if (!c) return;
@@ -10401,6 +10462,7 @@ function clearBgImage(idx) {
     c.title.size = pb.titleSize; c.body.size = pb.bodySize; c.title.offsetY = 0; c.body.offsetY = 0;
     if (c.textAnchor === 'split') _splitLead(c);
   }
+  _unshadeFullPhoto(S.cards[idx]);
   refreshCard(idx); renderCardSidebar();
   if (activeSessionId) saveImagesToStorage(activeSessionId);
   else saveImagesToStorage('current');
@@ -10446,6 +10508,10 @@ function applyImageFileToCardBg(idx, file) {
           S.cards[idx].bg.boxImgX     = 0;
           S.cards[idx].bg.boxImgY     = 0;
           _photoIntoBox(S.cards[idx]);
+          if (!S.cards[idx].bg.boxMode) {
+            S.cards[idx].bg.photoLum = _photoLum(cvs, S.cards[idx].textAnchor);
+            _shadeFullPhoto(S.cards[idx]);
+          }
           refreshCard(idx);
           saveImagesToStorage(activeSessionId || 'current');
         } catch(e) {
@@ -10537,6 +10603,8 @@ function triggerBgVideoUpload(idx) {
     S.cards[idx].bg.imageX = 0; S.cards[idx].bg.imageY = 0;
     S.cards[idx].bg.boxImgX = 0; S.cards[idx].bg.boxImgY = 0;
     S.cards[idx].bg.framePng    = null; // will be populated by Railway
+    // Vídeo cheio: sem medir o quadro, usa escurecimento seguro (como foto clara)
+    if (!S.cards[idx].bg.boxMode) { S.cards[idx].bg.photoLum = null; _shadeFullPhoto(S.cards[idx]); }
     refreshCard(idx); renderCardSidebar();
     autoSave();
 
@@ -11258,6 +11326,7 @@ async function applyTemplateV2(tpl) {
     provas: (c.evidence?.visible && c.evidence.provaId) ? [c.evidence.provaId] : (c.provas || []),
     drag: c.drag || null, boxManual: c.bg.boxManual || null,
     imageSrc: c.bg.imageSrc || null, imageMime: c.bg.imageMime || null, imgNaturalW: c.bg.imgNaturalW, imgNaturalH: c.bg.imgNaturalH,
+    photoLum: c.bg.photoLum,
   }));
   await _preloadTemplateFonts(tpl, b);
   S.cards = _buildCardsV2(items, tpl, b);
