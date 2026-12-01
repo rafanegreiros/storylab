@@ -2742,6 +2742,7 @@ body.mob-ed-open { overflow:hidden; }
 .rt-acts button { font-family:'Poppins',sans-serif; font-size:0.65rem; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; }
 .rt-acts button:hover:not(:disabled) { color:var(--ink); border-color:var(--ink2); }
 .rt-acts button:disabled { opacity:0.35; cursor:default; }
+.rt-ed [data-mk="b"] { font-weight:700; }
 .rt-par { margin-top:8px; padding-left:10px; border-left:2px solid var(--border); }
 .rv-box .rv-item { margin-top:8px; padding:6px 8px; border-radius:6px; font-size:0.78rem; line-height:1.5; color:var(--ink); }
 .rv-box .rv-item.ok { background:rgba(46,160,67,0.08); }
@@ -5762,7 +5763,7 @@ function removerBloco(bi) {
 
 // Edição direta do texto: path = 'b.0.virada' | 'b.0.p.1.texto' | 'conclusao' | 'cta' | 'credito'
 function editRoteiro(path, el) {
-  const v = el.innerText.replace(/\n+/g, ' ').trim();
+  const v = _domToMarkers(el).replace(/\n+/g, ' ').trim();   // preserva os destaques (**…**, {#cor|…}) que viram cor nos cards
   const k = path.split('.');
   if (k[0] === 'pv') { editProva(k[1], k[2], v); if (k[2] === 'dado') renderRoteiro(); return; }
   if (k[0] === 'b') {
@@ -5911,11 +5912,16 @@ function _roteiroTag(role, label) {
   return `<span class="rt-tag" style="background:${r[1]};color:${r[2]}">${label || r[0]}</span>`;
 }
 
+// Texto com marcações → HTML formatado (destaque em azul e negrito) / texto limpo
+const _rtInline = t => inlineTreeToHtml(parseInlineTree(t || ''), { mode: 'color', color: 'var(--accent)' });
+const _plainInline = t => inlineTreeToRuns(parseInlineTree(t || ''), {}).map(r => r.text).join('');
+
 function renderRoteiro() {
   const r = S.roteiro;
   if (!r) return;
   const h = S.selectedHeadline || {};
-  const ed = (path, text, style) => `<div contenteditable="true" spellcheck="false" onblur="editRoteiro('${path}',this)" style="outline:none;cursor:text;${style || ''}">${_escHtml(text)}</div>`;
+  // Destaques aparecem formatados (não como **marcador**); ao editar, _domToMarkers devolve as marcações ao dado
+  const ed = (path, text, style) => `<div class="rt-ed" contenteditable="true" spellcheck="false" onblur="editRoteiro('${path}',this)" style="outline:none;cursor:text;${style || ''}">${_rtInline(text)}</div>`;
   const blocosHtml = r.blocos.map((b, bi) => `
     <div class="rt-blk">
       <div class="rt-blk-head">
@@ -5946,8 +5952,8 @@ function renderRoteiro() {
         ${_revisaoHtml()}
         <div class="rt-blk">
           <div class="rt-blk-head">${_roteiroTag('capa')}<span style="font-size:0.68rem;color:var(--muted)">headline escolhida</span></div>
-          <div style="font-family:'Poppins',sans-serif;font-weight:700;font-size:0.95rem;color:var(--ink);margin-top:8px">${_escHtml(h.l1)}</div>
-          <div style="font-size:0.84rem;color:var(--muted);margin-top:2px">${_escHtml(h.l2)}</div>
+          <div class="rt-ed" style="font-family:'Poppins',sans-serif;font-weight:700;font-size:0.95rem;color:var(--ink);margin-top:8px">${_rtInline(h.l1)}</div>
+          <div class="rt-ed" style="font-size:0.84rem;color:var(--muted);margin-top:2px">${_rtInline(h.l2)}</div>
         </div>
         ${blocosHtml}
         <div class="rt-blk">
@@ -6060,8 +6066,8 @@ function _renderRoteiroStrip() {
   document.getElementById('rt-hint').textContent = hint;
   document.getElementById('rt-strip').innerHTML = pag.cards.map((c, i) => {
     const role = ROTEIRO_ROLES[c.role];
-    const t = (c.title || '').replace(/\*\*/g, '').split(/\s+/).slice(0, 9).join(' ');
-    return `<div class="rt-mc" style="background:${role[1]};color:${role[2]}" title="${_escHtml((c.title || '') + ' — ' + (c.body || '')).replace(/"/g, '&quot;')}">
+    const t = _plainInline(c.title).split(/\s+/).slice(0, 9).join(' ');
+    return `<div class="rt-mc" style="background:${role[1]};color:${role[2]}" title="${_escHtml(_plainInline(c.title) + ' — ' + _plainInline(c.body)).replace(/"/g, '&quot;')}">
       <span class="n">${String(i + 1).padStart(2, '0')}</span><span>${_escHtml(t)}</span>
       <span class="w">${_words(c.title) + _words(c.body)} palavras</span></div>`;
   }).join('');
