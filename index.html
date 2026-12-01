@@ -5637,6 +5637,12 @@ Responda SOMENTE com JSON válido:
   document.getElementById('primary-btn').disabled = false;
 }
 
+// A linha 1 da headline costuma terminar em ":" (chama a linha 2). Na capa as linhas viram título e subtítulo
+// separados, e o ":" solto no fim do título fica estranho: sai, mesmo dentro de um destaque (**logo novo:**).
+function _semDoisPontosFinal(t) {
+  return (t || '').replace(/\s*:((?:\*\*|__|~~|_|\})*)\s*$/, '$1');
+}
+
 // Distribui os blocos em cards: capa + meio + fechamento.
 // Mais cards que blocos → divide blocos por parágrafo. Menos → precisa condensar (IA).
 function paginarRoteiro(r, wanted) {
@@ -5661,7 +5667,7 @@ function paginarRoteiro(r, wanted) {
     while (groups.length < target && splitLargest()) {}
   }
   const h = S.selectedHeadline || {};
-  const cards = [{ role: 'capa', title: h.l1 || '', body: h.l2 || '' }];
+  const cards = [{ role: 'capa', title: _semDoisPontosFinal(h.l1), body: h.l2 || '' }];
   groups.forEach(g => {
     const ps = parsOf(g.b).slice(g.from, g.to + 1);
     const first = g.from === 0;
