@@ -7227,10 +7227,10 @@ function renderFinal() {
     <div class="analysis-box">
       <div class="analysis-title">Análise Estratégica</div>
       <div class="analysis-grid">
-        <div class="an-item"><div class="an-label">Potencial Viral</div><div class="an-val" style="font-size:0.78rem;font-weight:400;color:var(--muted)">${a.razao_viral || ''}</div></div>
+        ${a.razao_viral ? `<div class="an-item"><div class="an-label">Por que funciona</div><div class="an-val" style="font-size:0.78rem;font-weight:400;color:var(--muted)">${a.razao_viral}</div></div>` : ''}
         <div class="an-item"><div class="an-label">Objetivo</div><div class="an-val" style="color:var(--accent)">${(a.objetivo||'').toUpperCase()}</div></div>
         <div class="an-item"><div class="an-label">Cards gerados</div><div class="an-val">${S.cards.length} cards</div></div>
-        <div class="an-item"><div class="an-label">Template</div><div class="an-val">Template Zero</div></div>
+        <div class="an-item"><div class="an-label">Template</div><div class="an-val">${(() => { const id = S.selectedTemplate || localStorage.getItem('storylab_active_template'); const t = id ? getTemplates().find(x => x.id === id) : null; return _escHtml(t?.name || 'Padrão'); })()}</div></div>
       </div>
     </div>
     ${buildSourcesHtml()}
