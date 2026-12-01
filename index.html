@@ -1022,6 +1022,16 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .tag-b { background: rgba(26,110,212,0.1); color: var(--accent2); border: 1px solid rgba(26,110,212,0.2); }
 .tag-c { background: rgba(45,122,79,0.1); color: var(--success); border: 1px solid rgba(45,122,79,0.2); }
 
+/* Ferramentas de admin: um único botão neutro "⋯" que abre um menu */
+.adm-menu { position:relative; }
+.render-header:has(.adm-menu[open]) { position:relative; z-index:60; }
+.adm-menu > summary { list-style:none; cursor:pointer; color:var(--muted); font-size:1rem; line-height:1; padding:6px 8px; border-radius:6px; user-select:none; }
+.adm-menu > summary::-webkit-details-marker { display:none; }
+.adm-menu > summary:hover, .adm-menu[open] > summary { background:var(--surface2); color:var(--ink2); }
+.adm-pop { position:absolute; right:0; top:calc(100% + 4px); z-index:50; background:var(--bg); border:1px solid var(--border); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.12); padding:6px; min-width:180px; display:flex; flex-direction:column; }
+.adm-head { font-size:0.6rem; letter-spacing:1px; text-transform:uppercase; color:var(--muted); padding:4px 8px; }
+.adm-pop button { background:transparent; border:none; text-align:left; padding:7px 8px; border-radius:6px; font-size:0.76rem; color:var(--ink); cursor:pointer; font-family:inherit; }
+.adm-pop button:hover { background:var(--surface2); }
 .copy-btn {
   background: transparent;
   border: 1px solid var(--border);
@@ -6702,7 +6712,7 @@ async function checkApiStatus() {
   } catch(e) {
     alert('❌ ' + (e.message === 'timeout' ? 'Timeout — backend não respondeu em 15s. Railway pode estar sleeping.' : e.message));
   } finally {
-    if (btn) { btn.textContent = '⚡ Status API'; btn.disabled = false; }
+    if (btn) { btn.textContent = 'Status da API'; btn.disabled = false; btn.closest('details')?.removeAttribute('open'); }
   }
 }
 
@@ -7167,9 +7177,6 @@ function renderFinal() {
             const tpl = tplId ? getTemplates().find(t => t.id === tplId) : null;
             return tpl ? `<span class="meta-tag" style="background:rgba(0,113,227,0.08);color:var(--accent);border-color:rgba(0,113,227,0.2);cursor:pointer;" onclick="openTemplateManager()" title="Trocar template">🎨 ${tpl.name}</span>` : '';
           })()}
-          ${isAdmin() ? '<span class="meta-tag" style="background:rgba(255,170,0,0.15);color:#ffaa00;border-color:rgba(255,170,0,0.3)">★ Admin</span>' : ''}
-          ${isAdmin() ? `<button onclick="checkApiStatus()" style="background:rgba(255,170,0,0.1);border:1px solid rgba(255,170,0,0.3);color:#ffaa00;border-radius:6px;padding:3px 8px;font-size:0.65rem;cursor:pointer;">⚡ Status API</button>` : ''}
-          ${isAdmin() ? `<button onclick="_adminSeedTemplates()" style="background:rgba(255,170,0,0.1);border:1px solid rgba(255,170,0,0.3);color:#ffaa00;border-radius:6px;padding:3px 8px;font-size:0.65rem;cursor:pointer;">🎨 Instalar Templates</button>` : ''}
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -7180,9 +7187,6 @@ function renderFinal() {
         <button class="copy-btn" id="guides-btn" onclick="document.body.classList.toggle('show-guides');this.classList.toggle('on')" title="Mostra a margem de segurança (não sai na exportação)">
           ⬚ Mostrar margem
         </button>
-        ${isAdmin() ? `<button class="copy-btn" onclick="openSaveTemplateModal()" style="background:rgba(255,170,0,0.1);border-color:rgba(255,170,0,0.3);color:#ffaa00">
-          ★ Salvar template
-        </button>` : ''}
         <button class="copy-btn" onclick="openTemplateManager()" style="background:rgba(0,113,227,0.08);border-color:rgba(0,113,227,0.3);color:var(--accent)">
           ☰ Templates
         </button>
@@ -7190,6 +7194,12 @@ function renderFinal() {
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
           ${_isMobile() ? 'Exportar imagens' : 'Exportar ZIP'}
         </button>
+        ${isAdmin() ? `<details class="adm-menu"><summary title="Ferramentas de admin">⋯</summary><div class="adm-pop">
+          <div class="adm-head">Admin</div>
+          <button onclick="this.closest('details').open=false;openSaveTemplateModal()">Salvar como template</button>
+          <button onclick="this.closest('details').open=false;_adminSeedTemplates()">Instalar templates</button>
+          <button onclick="checkApiStatus()">Status da API</button>
+        </div></details>` : ''}
       </div>
     </div>
     <div style="position:relative">
@@ -14165,7 +14175,7 @@ function _trPaint() {
     } else if (TR.loading === 'nicho') {
       body = loading('Procurando o que está em alta no seu nicho... (leva uns 30 segundos)');
     } else if (TR.nicho?.temas) {
-      body = _trCards(TR.nicho.temas, 'n') + `<div class="trends-foot">Atualizado hoje${TR.nicho.at ? ' às ' + new Date(TR.nicho.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}. Os temas se renovam uma vez por dia.${window._adminAccess ? ' · <a href="#" onclick="event.preventDefault();loadTrendsNicho(true)" style="color:inherit">Buscar de novo (admin)</a>' : ''}</div>`;
+      body = _trCards(TR.nicho.temas, 'n') + `<div class="trends-foot">Atualizado hoje${TR.nicho.at ? ' às ' + new Date(TR.nicho.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}. Os temas se renovam uma vez por dia.${window._adminAccess ? ' <a href="#" onclick="event.preventDefault();loadTrendsNicho(true)" title="Buscar de novo (admin)" style="color:inherit;text-decoration:none;opacity:0.6">↻</a>' : ''}</div>`;
     } else {
       body = `<div class="trends-empty"><p>Veja as notícias, lançamentos e movimentos de marcas da semana que rendem carrossel para o seu nicho. Os temas se renovam uma vez por dia.</p><button class="trends-btn" onclick="loadTrendsNicho()">Ver temas de hoje</button></div>`;
     }
