@@ -2259,6 +2259,8 @@ body.mob-ed-open { overflow:hidden; }
   .sidebar-header { padding: 16px 18px 10px; }
   .sidebar-body { padding: 0 18px 16px; }
   .sidebar-footer { padding: 14px 18px 20px; }
+  /* Avisos ("Sessão salva", uso) sobem acima da barra fixa da base: não cobrem o botão principal nem as ferramentas do editor */
+  body .save-indicator { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 95; width: max-content; max-width: calc(100vw - 32px); }
   /* Botão da etapa preso na base da tela, ao alcance do polegar */
   body:not(.step-final) .sidebar-footer {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
