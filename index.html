@@ -5290,7 +5290,7 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 function renderHeadlines() {
   const hlHtml = S.headlines.map(h => `
     <div class="headline-item ${S.selectedHeadline?.num===h.num?'selected':''}" onclick="selectHeadline(${h.num})">
-      <div class="hl-num">0${h.num}</div>
+      <div class="hl-num">${String(h.num).padStart(2, '0')}</div>
       <div class="hl-text">
         <div class="hl-line1">${h.l1}</div>
         <div class="hl-line2">${h.l2}</div>
