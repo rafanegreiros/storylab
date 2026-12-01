@@ -7638,11 +7638,63 @@ function _needsPhoto(card) {
   if (_evidenceOn(card)) return false;
   return card.bg.type === 'image' || !!card.bg.boxMode;
 }
+// Antes de exportar: se algum card ainda tem o espaço "Sua foto aqui", pergunta numa janela do próprio app
+// (não a janela cinza do navegador). Resolve true = pode exportar, false = cancelou ou foi adicionar fotos.
 function _confirmPhotoPlaceholders() {
-  const pend = S.cards.map((c, i) => _needsPhoto(c) ? i + 1 : null).filter(Boolean);
-  if (!pend.length) return true;
+  const pend = S.cards.map((c, i) => _needsPhoto(c) ? i : null).filter(i => i !== null);
+  if (!pend.length) return Promise.resolve(true);
   const um = pend.length === 1;
-  return confirm(`${um ? 'O card' : 'Os cards'} ${pend.join(', ')} ainda ${um ? 'está' : 'estão'} com o espaço de foto vazio ("Sua foto aqui"). Exportar assim mesmo?`);
+  const nums = pend.map(i => i + 1);
+  const lista = nums.length > 1 ? nums.slice(0, -1).join(', ') + ' e ' + nums[nums.length - 1] : String(nums[0]);
+  return new Promise(resolve => {
+    document.getElementById('photo-pend-modal')?.remove();
+    const m = document.createElement('div');
+    m.id = 'photo-pend-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+    m.innerHTML = `<div style="background:var(--bg);color:var(--ink);border:1px solid var(--border);border-radius:14px;padding:22px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px;text-align:center;">
+      <div style="font-family:'Poppins',sans-serif;font-weight:700;font-size:1rem;">${um ? 'Um card está' : 'Alguns cards estão'} sem foto</div>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.5;">${um ? 'O card' : 'Os cards'} ${lista} ainda ${um ? 'tem' : 'têm'} o espaço “Sua foto aqui”. Você pode subir as fotos agora ou exportar sem elas: ${um ? 'esse card vira' : 'esses cards viram'} card${um ? '' : 's'} só de texto.</div>
+      <button class="primary-btn" data-r="add">Adicionar fotos</button>
+      <button class="secondary-btn" data-r="drop">Exportar sem foto</button>
+      <button data-r="cancel" style="background:none;border:none;color:var(--muted);font-size:0.78rem;cursor:pointer;padding:4px;">Cancelar</button>
+    </div>`;
+    const done = r => {
+      m.remove();
+      if (r === 'add') {
+        S.activeCardIdx = pend[0];
+        if (typeof openBatchImageUpload === 'function' && pend.length > 1) openBatchImageUpload(); else triggerBgImageUpload(pend[0]);
+        resolve(false);
+      } else if (r === 'drop') {
+        _dropPhotoSlots(pend);
+        resolve(true);
+      } else resolve(false);
+    };
+    m.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) done(b.dataset.r); else if (e.target === m) done('cancel'); });
+    document.body.appendChild(m);
+  });
+}
+
+// "Exportar sem foto": o card deixa de reservar espaço para a foto e vira card só de texto,
+// com o mesmo ajuste de texto dos cards de texto da família (sem ícone e sem vão vazio no meio).
+function _dropPhotoSlots(idxs) {
+  pushUndoSnapshot();
+  const tpl = S.selectedTemplate ? getTemplates().find(t => t.id === S.selectedTemplate) : null;
+  idxs.forEach(i => {
+    const c = S.cards[i];
+    if (!c || !_needsPhoto(c)) return;
+    const wasBox = !!c.bg.boxMode;
+    c.bg.type = 'solid'; c.bg.boxMode = false; c.bg.photoBox = null;
+    if (!wasBox) c.bg.color = '#111111';          // fundo inteiro (capa): mantém o escuro que já aparecia na prévia
+    c.title.offsetY = 0; c.body.offsetY = 0;
+    if (wasBox) { c.textAnchor = 'top'; _balanceTextCard(c, tpl); }
+    _ensureContrast(c);
+    if (c.textAnchor === 'split') _splitLead(c);
+    fitCardText(c); _limitTitleLines(c);
+    if (c.textAnchor === 'split') _growSplitTitle(c);
+  });
+  pushUndoSnapshot();
+  renderFinal();
+  autoSave();
 }
 
 // ── RENDER CARD HTML (preview) ──
@@ -8595,7 +8647,7 @@ function _mobMoveCard(idx, d) {
 
 // Exportar no celular: gera os PNGs e abre o menu de compartilhar (salvar na galeria, Instagram)
 async function _mobExport() {
-  if (!_confirmPhotoPlaceholders()) return;
+  if (!(await _confirmPhotoPlaceholders())) return;
   const ed = document.getElementById('mob-editor');
   if (!ed) return;
   const modal = document.createElement('div');
@@ -11784,7 +11836,7 @@ function _isMobile() {
 // ── Single-image export (mobile-friendly — no ZIP) ──
 // Triggers sequential download of each card as individual PNG
 async function exportAllCardsSingle() {
-  if (!_confirmPhotoPlaceholders()) return;
+  if (!(await _confirmPhotoPlaceholders())) return;
   const btn = document.getElementById('export-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Exportando...'; }
   try {
@@ -11809,7 +11861,7 @@ async function exportAllCardsSingle() {
 
 async function exportAllCards() {
   if (!S.cards.length) return;
-  if (!_confirmPhotoPlaceholders()) return;
+  if (!(await _confirmPhotoPlaceholders())) return;
   const btn = document.getElementById('export-btn');
   if (btn) btn.disabled = true;
 
