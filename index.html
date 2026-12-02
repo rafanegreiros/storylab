@@ -3221,6 +3221,20 @@ body.mob-ed-open { overflow:hidden; }
           <input class="modal-input" id="brand-territorios" type="text" placeholder="Deixe em branco para a IA montar. Ex.: identidade visual, naming, comportamento do consumidor, cultura pop" style="margin-bottom:0;padding:8px 10px;"/>
           <div id="brand-territorios-hint" style="font-size:0.62rem;color:var(--muted);margin-top:4px;line-height:1.45"></div>
         </div>
+        <div style="margin-bottom:8px;">
+          <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Linha editorial <span style="text-transform:none;letter-spacing:0;opacity:0.8">(sobre o que a marca fala · guia os temas, headlines e roteiro)</span></div>
+          <textarea class="modal-input" id="brand-linha" rows="8" style="margin-bottom:0;padding:8px 10px;resize:vertical;line-height:1.5;font-family:inherit;" placeholder="Responda do seu jeito, sem se preocupar com a forma:
+• O que a empresa faz? Quais produtos ou serviços vende?
+• Para quem? Quem é o cliente e como ele fala?
+• Por que ela existe? Para onde quer ir?
+• Sobre o que quer aparecer falando? E sobre o que nunca?
+• Que assuntos do mundo podem se ligar a ela (esporte, cultura, tecnologia, comportamento...)?
+• Tom: mais popular ou mais técnico?"></textarea>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap;">
+            <button type="button" id="brand-linha-btn" onclick="organizarLinhaEditorial()" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:0.72rem;font-weight:600;cursor:pointer;font-family:inherit;">✦ Organizar com IA</button>
+            <span id="brand-linha-hint" style="font-size:0.62rem;color:var(--muted);line-height:1.45;flex:1;min-width:180px;">Dica: dá para ditar em vez de escrever (microfone do teclado no celular, ou ditado do Mac). A IA organiza o texto e sugere territórios; você revisa e salva.</span>
+          </div>
+        </div>
         <!-- Row 2: Ano (compact) -->
         <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;">
           <div>
@@ -3881,6 +3895,7 @@ function openBrand() {
   document.getElementById('brand-year').value = b.year || new Date().getFullYear();
   if (document.getElementById('brand-nicho')) document.getElementById('brand-nicho').value = b.nicho || '';
   if (document.getElementById('brand-proibidos')) document.getElementById('brand-proibidos').value = b.proibidos || '';
+  if (document.getElementById('brand-linha')) document.getElementById('brand-linha').value = b.linha || '';
   if (document.getElementById('brand-territorios')) {
     document.getElementById('brand-territorios').value = b.territorios || '';
     const auto = (TR.territorios && TR.territoriosBrand === b.id && !b.territorios) ? TR.territorios.join(', ') : '';
@@ -4192,6 +4207,7 @@ function saveBrand() {
     nicho:    document.getElementById('brand-nicho')?.value.trim() || '',
     proibidos: document.getElementById('brand-proibidos')?.value.trim() || '',
     territorios: document.getElementById('brand-territorios')?.value.trim() || '',
+    linha:    document.getElementById('brand-linha')?.value.trim() || '',
     headerWeight:       parseInt(document.getElementById('brand-header-weight')?.value || '400'),
     headerFontRole:     document.getElementById('brand-header-font-role')?.value || 'body',
     headerColorCustom:  (document.getElementById('brand-header-color-enabled')?.checked
@@ -5583,7 +5599,41 @@ function _proibidosMarca() {
 }
 function _regrasMarca() {
   const p = _proibidosMarca();
-  return p.length ? `\n- PROIBIDO no texto (perfil da marca): ${p.map(t => `"${t}"`).join(', ')}.` : '';
+  const linha = (getActiveBrand()?.linha || '').trim().slice(0, 1500);
+  return (p.length ? `\n- PROIBIDO no texto (perfil da marca): ${p.map(t => `"${t}"`).join(', ')}.` : '')
+    + (linha ? `\n- LINHA EDITORIAL DA MARCA (respeite o recorte, o público e o tom): ${linha.replace(/\s+/g, ' ')}` : '');
+}
+
+// "Organizar com IA": transforma as respostas soltas (escritas ou ditadas) num texto de linha editorial
+// e sugere territórios. Só preenche os territórios se o campo estiver vazio; senão mostra a sugestão.
+async function organizarLinhaEditorial() {
+  const ta = document.getElementById('brand-linha'), btn = document.getElementById('brand-linha-btn'), hint = document.getElementById('brand-linha-hint');
+  const bruto = (ta?.value || '').trim();
+  if (bruto.length < 20) { hint.textContent = 'Escreva ou dite um pouco sobre a marca primeiro (as perguntas do campo ajudam).'; ta?.focus(); return; }
+  const nicho = document.getElementById('brand-nicho')?.value.trim() || '', tagline = document.getElementById('brand-tagline')?.value.trim() || '';
+  const nome = document.getElementById('brand-name-input')?.value.trim() || '';
+  btn.disabled = true; const lbl = btn.textContent; btn.textContent = 'Organizando...';
+  try {
+    const prompt = `Você é estrategista de conteúdo. Uma marca descreveu, do jeito dela (pode ter vindo de um ditado, com repetições e frases soltas), sobre o que quer falar no Instagram.
+${nome ? `Marca: ${nome}\n` : ''}${nicho ? `Nicho: ${nicho}\n` : ''}${tagline ? `Frase central: ${tagline}\n` : ''}
+O QUE A MARCA DISSE (entre as marcas <<< e >>>):
+<<<${bruto.slice(0, 4000)}>>>
+
+Organize isso numa LINHA EDITORIAL clara, em português, em 3ª pessoa ("A marca fala de..."), com 4 a 7 frases curtas cobrindo: o que a empresa faz e vende; para quem; por que existe e para onde vai; sobre o que fala e como liga assuntos do mundo ao negócio dela; sobre o que NÃO fala; o tom (popular ou técnico). Use só o que a marca disse: não invente serviços, clientes ou números. Sem jargão de marketing.
+Sugira também 6 a 8 TERRITÓRIOS de conversa (1 a 4 palavras cada) para buscar temas em alta, bem diferentes entre si e coerentes com a linha.
+
+Responda APENAS com JSON: {"linha":"","territorios":["",""]}`;
+    const data = extractJSON(await callClaude(prompt, 900));
+    if (!data?.linha) throw new Error('resposta vazia');
+    ta.value = String(data.linha).trim();
+    const terr = (Array.isArray(data.territorios) ? data.territorios : []).map(t => String(t).trim()).filter(Boolean).slice(0, 8);
+    const tf = document.getElementById('brand-territorios');
+    if (terr.length && tf && !tf.value.trim()) { tf.value = terr.join(', '); hint.textContent = 'Pronto. Revise o texto e os territórios sugeridos, ajuste o que quiser e salve.'; }
+    else hint.textContent = 'Pronto. Revise o texto e salve.' + (terr.length ? ` Territórios sugeridos: ${terr.join(', ')}.` : '');
+  } catch (e) {
+    hint.textContent = 'Não consegui organizar agora. Tente de novo em instantes.';
+  }
+  btn.disabled = false; btn.textContent = lbl;
 }
 
 // Crédito: só cita uma fonte externa quando o INSUMO veio dela (link lido ou notícia de "Em alta agora").
@@ -14172,7 +14222,7 @@ async function _trFetch(body) {
 function _trBrandBody() {
   const b = getActiveBrand() || {};
   const territorios = String(b.territorios || '').split(/[,;\n]/).map(t => t.trim()).filter(Boolean);
-  return { brand_id: b.id || '', brand_name: b.name || '', nicho: b.nicho || '', tagline: b.tagline || '', territorios };
+  return { brand_id: b.id || '', brand_name: b.name || '', nicho: b.nicho || '', tagline: b.tagline || '', territorios, linha: b.linha || '' };
 }
 
 // Mostra o bloco na tela de início. Ao abrir, só lê o que já está guardado (sem custo).
@@ -14188,7 +14238,7 @@ function renderTrends() {
     canvas.insertBefore(box, empty);
   }
   const bb = _trBrandBody();
-  const key = bb.brand_id + '|' + bb.nicho + '|' + bb.territorios.join(',');
+  const key = bb.brand_id + '|' + bb.nicho + '|' + bb.territorios.join(',') + '|' + bb.linha.length + ':' + bb.linha.slice(0, 40);
   if (TR.nichoKey !== key) {
     TR.nichoKey = key; TR.nicho = null; TR.error = ''; TR.territorios = null;
     if (bb.nicho) _trFetch({ ...bb, cache_only: true }).then(d => {
