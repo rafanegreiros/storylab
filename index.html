@@ -5876,28 +5876,37 @@ function _setCampoRoteiro(r, id, val) {
   else r[k[0]] = val;
 }
 // Números do texto que não aparecem nas provas, no insumo nem na pesquisa (ex.: "87%" de onde?)
+const _normNum = n => n.replace(/[.,]$/, '').replace(/[.\s]/g, '').replace(',', '.').replace(/\.0+$/, '');
+const _numsDe = t => (_plainText(t || '').match(/\d[\d.,]*/g) || []).map(_normNum).filter(Boolean);
 function _numerosSemProva(texto, corpus) {
-  const norm = n => n.replace(/[.\s]/g, '').replace(',', '.').replace(/\.0+$/, '');
-  const base = new Set((corpus.match(/\d[\d.,]*/g) || []).map(norm));
+  const base = new Set(_numsDe(corpus));
   return (_plainText(texto).match(/\d[\d.,]*\s*(%|mil|milh[õo]es|bilh[õo]es|vezes|x\b)?/gi) || [])
-    .map(s => s.trim()).filter(s => { const n = norm(s.match(/\d[\d.,]*/)[0].replace(/[.,]$/, '')); return (n.length > 1 || /%/.test(s)) && !base.has(n); });
+    .map(s => s.trim()).filter(s => {
+      const n = _normNum(s.match(/\d[\d.,]*/)[0]);
+      if (/^(19|20)\d\d$/.test(n) && !/%/.test(s)) return false;   // ano: é data, não estatística
+      return (n.length > 1 || /%/.test(s)) && !base.has(n);
+    });
+}
+// Tudo o que foi pesquisado e lido: provas, insumo, triagem, fontes, espinha e headline
+function _corpusRevisao() {
+  const lista = _provasList();
+  return [lista.map(p => `${p.manchete_pt} ${p.dado} ${p.fonte_data || ''}`).join(' '), S.insumoFinal || S.insumo || '',
+    JSON.stringify(S.triagem || {}), JSON.stringify(S.triagemDeep || {}), (S.sources || []).map(x => `${x.titulo || ''} ${x.resumo || ''} ${x.gancho || ''}`).join(' '),
+    S.espinha ? `${S.espinha.hook} ${S.espinha.mecanismo} ${S.espinha.aplicacao} ${S.espinha.direcao}` : '',
+    `${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`].join(' ');
 }
 function _revisaoLocal(r) {
   const alertas = [];
   const proib = _proibidosMarca();
-  const lista = _provasList();
-  const corpus = [lista.map(p => `${p.manchete_pt} ${p.dado} ${p.fonte_data || ''}`).join(' '), S.insumoFinal || S.insumo || '',
-    JSON.stringify(S.triagem || {}), JSON.stringify(S.triagemDeep || {}), (S.sources || []).map(x => x.titulo || '').join(' '),
-    S.espinha ? `${S.espinha.hook} ${S.espinha.mecanismo} ${S.espinha.aplicacao} ${S.espinha.direcao}` : '',
-    `${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`].join(' ');
+  const corpus = _corpusRevisao();
   for (const c of _roteiroCampos(r)) {
     const plain = _plainText(c.texto);
     let m;
-    if ((m = plain.match(_PALAVRA_FALTANDO))) alertas.push({ id: c.id, onde: c.onde, tipo: 'frase', trecho: plain.slice(Math.max(0, m.index - 25), m.index + m[0].length + 15).trim(), motivo: 'Parece faltar uma palavra aqui.' });
-    if ((m = plain.match(_ATRIB_VAGA))) alertas.push({ id: c.id, onde: c.onde, tipo: 'atribuicao', trecho: m[0], motivo: 'Atribuição sem nome: diga quem afirma ou transforme em leitura própria.' });
-    for (const t of proib) if (plain.toLowerCase().includes(t.toLowerCase())) alertas.push({ id: c.id, onde: c.onde, tipo: 'proibido', trecho: t, motivo: 'Termo proibido no perfil da marca.' });
+    if ((m = plain.match(_PALAVRA_FALTANDO))) alertas.push({ id: c.id, onde: c.onde, tipo: 'frase', trecho: plain.slice(Math.max(0, m.index - 25), m.index + m[0].length + 15).trim(), motivo: 'Parece faltar uma palavra nesta frase.' });
+    if ((m = plain.match(_ATRIB_VAGA))) alertas.push({ id: c.id, onde: c.onde, tipo: 'atribuicao', trecho: m[0], motivo: 'Diz que alguém afirma, mas não diz quem. Cite a fonte ou transforme em opinião da marca.' });
+    for (const t of proib) if (plain.toLowerCase().includes(t.toLowerCase())) alertas.push({ id: c.id, onde: c.onde, tipo: 'proibido', trecho: t, motivo: 'Essa expressão está na lista de palavras proibidas da sua marca.' });
     if (c.id.endsWith('.texto') || c.id.endsWith('.manchete') || c.id.endsWith('.virada'))
-      for (const n of _numerosSemProva(c.texto, corpus)) alertas.push({ id: c.id, onde: c.onde, tipo: 'numero', trecho: n, motivo: 'Número que não aparece em nenhuma prova nem no insumo.' });
+      for (const n of _numerosSemProva(c.texto, corpus)) alertas.push({ id: c.id, onde: c.onde, tipo: 'numero', trecho: n, motivo: 'Esse número não aparece nas fontes pesquisadas nem no seu texto. Confira de onde ele veio.' });
   }
   return alertas;
 }
@@ -5906,6 +5915,8 @@ async function revisarRoteiro(opts = {}) {
   const r = S.roteiro;
   if (!r?.blocos?.length) return;
   if (!opts.silent) startStepLoading({ etapa: opts.etapa || 1, total: opts.total || 1, label: 'Revisando o texto final', modo: 'revisao', estSeg: 8 });
+  const anterior = r._revisao;
+  const corpusRev = _corpusRevisao();
   const locais = _revisaoLocal(r);
   const campos = _roteiroCampos(r);
   const provas = _provasList().filter(p => p.uso !== 'fora');
@@ -5915,22 +5926,23 @@ async function revisarRoteiro(opts = {}) {
 CONFIRA EM CADA CAMPO:
 1. Frase incompleta ou palavra faltando (ex.: "o diagnóstico costuma ser de — não de estética" → falta "posicionamento"). Complete com a palavra que o contexto pede.
 2. Atribuição sem nome ("especialistas apontam", "estudos mostram", "pesquisas indicam", "segundo análise de especialistas"). Se uma prova abaixo sustenta a frase, troque pelo nome da fonte dela; se não, transforme em afirmação direta sem atribuição.
-3. Número sem prova: todo número precisa existir nas PROVAS ou no INSUMO. Número que não existe lá NÃO pode ser corrigido por você: só alerte.
-4. Termos proibidos da marca: ${proib.length ? proib.map(t => `"${t}"`).join(', ') : 'nenhum cadastrado'}. Troque por uma expressão concreta.
-5. Se o INSUMO traz um caso com nome (marca, empresa, pessoa) e ele não aparece em pelo menos 2 blocos, alerte (não corrija).
+3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte.
+${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Se o INSUMO traz um caso com nome (marca, empresa, pessoa) e ele não aparece em pelo menos 2 blocos, alerte (não corrija).
 
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
 PROVAS: ${provas.map(p => `${p.id}) ${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join(' | ') || 'nenhuma'}
 INSUMO (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 1200)}"
+NÚMEROS JÁ CONFIRMADOS NA PESQUISA: ${[...new Set(_numsDe(corpusRev))].slice(0, 120).join(', ') || 'nenhum'}
 ${locais.length ? `PONTOS JÁ DETECTADOS AUTOMATICAMENTE (confira e corrija se der): ${locais.map(a => `[${a.id}] "${a.trecho}" — ${a.motivo}`).join(' | ')}\n` : ''}
 CAMPOS (id: texto):
 ${campos.map(c => `${c.id}: ${c.texto}`).join('\n')}
 
+O "motivo" é lido pelo dono da marca: frase curta e simples, sem termos internos (não escreva PROVAS, INSUMO, campo, id, lista). Ex.: "Esse número não aparece nas fontes pesquisadas."
 Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com as ** se houver) e "troca" é o mesmo pedaço corrigido:
 {"correcoes":[{"id":"","trecho":"","troca":"","motivo":"curto"}],"alertas":[{"id":"","trecho":"","motivo":"curto"}]}`;
   let ia = null;
-  try { ia = extractJSON(await callClaude(prompt, 1500, 2, 60000, REVISAO_IA)); }
+  try { ia = extractJSON(await callClaude(prompt, 2500, 2, 60000, REVISAO_IA)); }
   catch (e) { console.warn('Revisão final indisponível:', e.message); }
   if (!opts.silent) await finishStepLoading();
 
@@ -5943,6 +5955,8 @@ Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com 
     const stars = s => (s.match(/\*\*/g) || []).length;
     if (n !== 1 || stars(c.troca) % 2 || stars(c.troca) < stars(c.trecho)) continue;  // trecho único; destaques fechados e nenhum apagado
     if (_words(c.troca) > _words(c.trecho) + 12) continue;                     // revisão pontual, não reescrita
+    const numsTroca = new Set(_numsDe(c.troca));
+    if (_numsDe(c.trecho).some(n => !numsTroca.has(n))) continue;              // nunca apaga número ou data (ex.: o ano 2010 do caso Gap)
     const novo = atual.replace(c.trecho, c.troca);
     _setCampoRoteiro(r, c.id, novo); campo.texto = novo;
     feitas.push({ id: c.id, onde: campo.onde, antes: c.trecho, depois: c.troca, motivo: c.motivo || '' });
@@ -5950,10 +5964,16 @@ Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com 
   // Depois das correções, as checagens locais rodam de novo: só fica o que ainda está no texto
   const restantes = _revisaoLocal(r);
   const vistos = new Set(restantes.map(a => a.id + '|' + a.trecho));
-  for (const a of (ia?.alertas || [])) {
+  const baseNums = new Set(_numsDe(corpusRev));
+  const alertasIA = ia ? (ia.alertas || [])
+    // Sem resposta da IA desta vez: os alertas dela da revisão anterior continuam, se o trecho ainda está no texto
+    : (anterior?.alertas || []).filter(a => a.tipo === 'ia').filter(a => { const c = campos.find(x => x.id === a.id); return c && (!a.trecho || c.texto.includes(a.trecho)); });
+  for (const a of alertasIA) {
     const campo = campos.find(x => x.id === a.id);
     const key = a.id + '|' + a.trecho;
     if (!a.motivo || vistos.has(key)) continue;
+    const nums = _numsDe(a.trecho);
+    if (nums.length && /n[úu]mero|dado|prova|fonte/i.test(a.motivo) && nums.every(n => baseNums.has(n) || /^(19|20)\d\d$/.test(n))) continue;  // número confirmado na pesquisa (ex.: "11 agências")
     vistos.add(key);
     restantes.push({ id: a.id, onde: campo ? campo.onde : 'Carrossel', tipo: 'ia', trecho: a.trecho || '', motivo: a.motivo });
   }
@@ -5967,11 +5987,12 @@ function _revisaoHtml() {
   const item = (cls, onde, corpo) => `<div class="rv-item ${cls}"><div class="rv-onde">${_escHtml(onde)}</div>${corpo}</div>`;
   const feitas = v.feitas.map(f => item('ok', f.onde, `<div><s>${_escHtml(_plainText(f.antes))}</s> → <b>${_escHtml(_plainText(f.depois))}</b></div>${f.motivo ? `<div class="rv-mot">${_escHtml(f.motivo)}</div>` : ''}`)).join('');
   const alertas = v.alertas.map(a => item('warn', a.onde, `<div>${a.trecho ? `“${_escHtml(_plainText(a.trecho))}”` : ''}</div><div class="rv-mot">${_escHtml(a.motivo)}</div>`)).join('');
-  const resumo = !v.feitas.length && !v.alertas.length ? 'Nada a corrigir: frases completas, fontes com nome e números com prova.'
+  const resumo = !v.feitas.length && !v.alertas.length
+    ? (v.ia ? 'Nada a corrigir: frases completas, fontes com nome e números com prova.' : 'A checagem rápida não achou problemas.')
     : `${v.feitas.length ? `${v.feitas.length} ajuste${v.feitas.length > 1 ? 's' : ''} feito${v.feitas.length > 1 ? 's' : ''}` : ''}${v.feitas.length && v.alertas.length ? ' · ' : ''}${v.alertas.length ? `${v.alertas.length} ponto${v.alertas.length > 1 ? 's' : ''} para você conferir` : ''}`;
   return `<div class="rt-blk rv-box">
     <div class="rt-blk-head"><span class="rt-tag" style="background:#E6F1FB;color:#0C447C">Revisão final</span>
-      <span style="font-size:0.7rem;color:var(--muted)">${resumo}${v.ia ? '' : ' (só checagem automática: a revisão da IA não respondeu)'}</span>
+      <span style="font-size:0.7rem;color:var(--muted)">${resumo}${v.ia ? '' : ' A revisão completa não respondeu desta vez: clique em “Revisar de novo”.'}</span>
       <div class="rt-acts"><button onclick="_revisarDeNovo()" title="Revisar o texto atual de novo">Revisar de novo</button></div></div>
     ${feitas}${alertas}
   </div>`;
