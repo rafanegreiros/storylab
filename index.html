@@ -2764,6 +2764,12 @@ body.mob-ed-open { overflow:hidden; }
 .rt-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
 .rt-list { background:var(--surface); border:1.5px solid var(--border); border-radius:12px; padding:4px 16px; }
 .rt-blk { padding:12px 0; border-top:1px solid var(--border); }
+/* Aprofundar: carregamento só no bloco e destaque rápido quando volta */
+.rt-blk.rt-busy { position:relative; opacity:0.55; pointer-events:none; }
+.rt-blk.rt-busy::after { content:'Aprofundando este bloco…'; position:absolute; top:10px; right:0; font-size:0.68rem; font-weight:600; color:var(--accent); background:var(--bg); border:1px solid var(--accent); border-radius:12px; padding:3px 10px; animation:rtPulse 1.2s ease-in-out infinite; opacity:1; }
+@keyframes rtPulse { 0%,100% { opacity:1; } 50% { opacity:0.45; } }
+.rt-blk.rt-novo { animation:rtNovo 2.2s ease-out; }
+@keyframes rtNovo { 0% { background:rgba(0,113,227,0.12); } 100% { background:transparent; } }
 .rt-blk:first-child { border-top:none; }
 .rt-blk-head { display:flex; align-items:center; gap:8px; }
 .rt-tag { font-family:'Poppins',sans-serif; font-size:0.6rem; font-weight:600; padding:2px 8px; border-radius:6px; white-space:nowrap; }
@@ -5945,7 +5951,15 @@ async function setCardCount(val) {
 async function aprofundarBloco(bi) {
   const b = S.roteiro?.blocos[bi];
   if (!b) return;
-  startStepLoading({ etapa: 1, total: 2, label: 'Aprofundando o bloco', modo: 'roteiro', estSeg: 16 });
+  // Carregamento só no próprio bloco: o resto do roteiro continua na tela e a pessoa não perde o lugar
+  const el = document.querySelector(`.rt-blk[data-bi="${bi}"]`);
+  if (el) { el.classList.add('rt-busy'); el.querySelectorAll('button,[contenteditable]').forEach(x => { x.disabled = true; x.setAttribute('contenteditable', 'false'); }); }
+  // Fontes já citadas nos outros blocos: o bloco aprofundado não repete (antes voltava a citar a mesma)
+  const lista = _provasList();
+  const usadasFora = new Set(S.roteiro.blocos.flatMap((x, i) => i === bi ? [] : (x.paragrafos || []).map(p => p.prova).filter(Boolean)));
+  const nomeProva = p => `${p.id}) ${p.origem || p.fonte_veiculo || ''}`.trim();
+  const fontesUsadas = lista.filter(p => usadasFora.has(p.id)).map(nomeProva);
+  const fontesLivres = lista.filter(p => !usadasFora.has(p.id) && p.uso !== 'fora').map(nomeProva);
   const prompt = `Aprofunde ESTE bloco de um carrossel editorial: mais especificidade (nomes, datas, números e exemplos concretos vindos do material), sem repetir os outros blocos. Mantenha a virada (pode lapidar) e entregue 2 a 3 parágrafos de 40 a 60 palavras.
 
 ${_roteiroContext()}
@@ -5953,15 +5967,18 @@ ${_roteiroContext()}
 ${ROTEIRO_REGRAS}${_regrasMarca()}
 
 OUTROS BLOCOS (não repetir): ${S.roteiro.blocos.filter((_, i) => i !== bi).map(x => x.virada).join(' | ')}
+FONTES JÁ CITADAS EM OUTROS BLOCOS (não cite de novo neste bloco): ${fontesUsadas.join(' | ') || 'nenhuma'}
+PROVAS AINDA LIVRES (prefira estas; no campo "prova" use a letra): ${fontesLivres.join(' | ') || 'nenhuma: aprofunde com leitura própria, exemplos e consequências, sem fonte nova'}
 BLOCO ATUAL: ${JSON.stringify(b)}
 
 Responda SOMENTE com JSON: {"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}`;
   try {
     const nb = extractJSON(await callClaude(prompt, 1500, 4, 120000));
-    await finishStepLoading();
-    if (nb.paragrafos?.length) { S.roteiro.blocos[bi] = nb; S.roteiroCompleto = null; await revisarRoteiro({ etapa: 2, total: 2 }); }
-  } catch(e) { stopStepLoading(); alert('Não foi possível aprofundar o bloco: ' + e.message); }
+    if (nb.paragrafos?.length) { S.roteiro.blocos[bi] = nb; S.roteiroCompleto = null; await revisarRoteiro({ silent: true }); }
+  } catch(e) { alert('Não foi possível aprofundar o bloco: ' + e.message); }
   renderRoteiro(); autoSave();
+  const novo = document.querySelector(`.rt-blk[data-bi="${bi}"]`);
+  if (novo) { novo.scrollIntoView({ block: 'nearest' }); novo.classList.add('rt-novo'); setTimeout(() => novo.classList.remove('rt-novo'), 2200); }
 }
 
 function moverBloco(bi, dir) {
@@ -6163,7 +6180,7 @@ function renderRoteiro() {
   // Destaques aparecem formatados (não como **marcador**); ao editar, _domToMarkers devolve as marcações ao dado
   const ed = (path, text, style) => `<div class="rt-ed" contenteditable="true" spellcheck="false" onblur="editRoteiro('${path}',this)" style="outline:none;cursor:text;${style || ''}">${_rtInline(text)}</div>`;
   const blocosHtml = r.blocos.map((b, bi) => `
-    <div class="rt-blk">
+    <div class="rt-blk" data-bi="${bi}">
       <div class="rt-blk-head">
         ${_roteiroTag('virada', 'Bloco ' + (bi + 1))}
         <div class="rt-acts">
