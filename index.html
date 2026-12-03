@@ -5428,9 +5428,14 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
     const estrutura = extractJSON(await callClaude(promptEstrutura, 1400));
     await finishStepLoading();
 
-    // ── Etapa 2: Provas reais via web_search ──
-    startStepLoading({ etapa: 2, total: 2, label: 'Buscando provas na web', modo: 'busca', estSeg: 28 });
-    const provasData = extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, estrutura.mecanismo, 4), 2600));
+    // ── Etapa 2: Provas — "Baseado no insumo" tira do material enviado (sem web); senão, pesquisa na web ──
+    const soInsumo = S.fonteMode === 'fiel';
+    startStepLoading(soInsumo
+      ? { etapa: 2, total: 2, label: 'Separando as provas do seu material', modo: 'estrutura', estSeg: 10 }
+      : { etapa: 2, total: 2, label: 'Buscando provas na web', modo: 'busca', estSeg: 28 });
+    const provasData = soInsumo
+      ? extractJSON(await callClaude(_promptProvasInsumo(t.tema_central, estrutura.mecanismo, 4), 2000))
+      : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, estrutura.mecanismo, 4), 2600));
     await finishStepLoading();
     const provas = _normProvas((provasData.provas || []).filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo)));
 
@@ -5452,6 +5457,31 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 }
 
 // ── Provas: busca global, citação em português, dado que fecha a manchete ──
+// "Baseado no insumo": as provas saem só do material que a pessoa enviou (texto, link lido ou imagem transcrita)
+function _promptProvasInsumo(tema, argumento, qtd) {
+  const insumo = (S.insumoFinal || S.insumo || '').substring(0, 6000);
+  const link = S.isUrl ? (S.sources || [])[0] : null;
+  return `Você separa provas para um carrossel editorial. Use SOMENTE o MATERIAL abaixo, enviado pelo autor. NÃO pesquise nem acrescente nada de fora.
+
+Tema: ${tema}
+Argumento central: ${argumento}
+
+MATERIAL:
+"""${insumo}"""
+
+Encontre até ${qtd} provas DENTRO do material: números, dados, fatos, nomes, datas ou frases de alguém citado que sustentem o argumento. Se o material não tiver dado verificável, traga menos (ou nenhuma). Nunca invente nem arredonde.
+Para cada prova:
+- "manchete_pt": o ponto em forma de manchete curta, fiel ao material
+- "dado": o dado ou fato, em 1 frase (máx. 22 palavras), como está no material
+- "origem": ${link ? `"${(link.veiculo || link.titulo || 'Matéria enviada').replace(/"/g, '')}"` : '"Seu material"'} (ou quem o material cita como autor do dado, em até 6 palavras)
+- "sustenta": que ponto do argumento ela reforça (até 12 palavras)
+- "ponto": o mesmo em 2 a 4 palavras
+- "card": true nas até 2 mais fortes, de pontos diferentes
+
+Retorne APENAS este JSON (sem markdown):
+{"provas":[{"manchete_pt":"","dado":"","origem":"","sustenta":"","ponto":"","card":false,"fonte_titulo":"${link ? (link.titulo || '').replace(/"/g, '') : ''}","fonte_veiculo":"${link ? (link.veiculo || '').replace(/"/g, '') : 'Material enviado'}","fonte_url":"${link ? (link.url || '') : ''}","fonte_data":"","idioma":"pt"}]}`;
+}
+
 function _promptProvas(tema, argumento, qtd, extra) {
   const ano = new Date().getFullYear();
   const insumo = (S.insumoFinal || S.insumo || '').substring(0, 1200);
@@ -6207,7 +6237,7 @@ function _roteiroProvasHtml(ed) {
     <div class="rt-provas-head">Provas · as marcadas como card viram o box de evidência</div>
     ${itens || '<div class="rt-blk" style="font-size:0.78rem;color:var(--muted)">Nenhuma prova pesquisada ainda.</div>'}
     <div class="rt-blk"><div class="rt-acts" style="margin-left:0;justify-content:flex-start">
-      <button onclick="buscarOutraProva(null)" ${lista.length >= 5 ? 'disabled' : ''}>+ Buscar mais uma prova</button>
+      <button onclick="buscarOutraProva(null)" ${lista.length >= 5 ? 'disabled' : ''}>${S.fonteMode === 'fiel' ? '+ Buscar uma prova na web (fora do seu material)' : '+ Buscar mais uma prova'}</button>
     </div></div>
   </div>`;
 }
