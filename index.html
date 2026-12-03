@@ -3254,6 +3254,11 @@ body.mob-ed-open { overflow:hidden; }
             <span id="brand-linha-hint" style="font-size:0.62rem;color:var(--muted);line-height:1.45;flex:1;min-width:180px;">Dica: dá para ditar em vez de escrever (microfone do teclado no celular, ou ditado do Mac). A IA organiza o texto e sugere territórios; você revisa e salva.</span>
           </div>
         </div>
+        <div style="margin-bottom:8px;">
+          <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Fontes de confiança <span style="text-transform:none;letter-spacing:0;opacity:0.8">(sites que a marca respeita · opcional)</span></div>
+          <textarea class="modal-input" id="brand-fontes" rows="2" style="margin-bottom:0;padding:8px 10px;resize:vertical;line-height:1.5;font-family:inherit;" placeholder="Um por linha ou separados por vírgula. Ex.: wgsn.com, insider.fitt.co, meioemensagem.com.br"></textarea>
+          <div style="font-size:0.62rem;color:var(--muted);margin-top:4px;line-height:1.45">A pesquisa de provas e de temas em alta procura nesses sites primeiro, e eles nunca são descartados como blog.</div>
+        </div>
         <!-- Row 2: Ano (compact) -->
         <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;">
           <div>
@@ -3930,6 +3935,7 @@ function openBrand() {
   if (document.getElementById('brand-nicho')) document.getElementById('brand-nicho').value = b.nicho || '';
   if (document.getElementById('brand-proibidos')) document.getElementById('brand-proibidos').value = b.proibidos || '';
   if (document.getElementById('brand-linha')) document.getElementById('brand-linha').value = b.linha || '';
+  if (document.getElementById('brand-fontes')) document.getElementById('brand-fontes').value = (_fontesConfianca(b)).join(', ');
   if (document.getElementById('brand-territorios')) {
     document.getElementById('brand-territorios').value = b.territorios || '';
     const auto = (TR.territorios && TR.territoriosBrand === b.id && !b.territorios) ? TR.territorios.join(', ') : '';
@@ -4243,6 +4249,7 @@ function saveBrand() {
     proibidos: document.getElementById('brand-proibidos')?.value.trim() || '',
     territorios: document.getElementById('brand-territorios')?.value.trim() || '',
     linha:    document.getElementById('brand-linha')?.value.trim() || '',
+    fontesConfianca: _dominiosDe(document.getElementById('brand-fontes')?.value || '').join(', '),
     headerWeight:       parseInt(document.getElementById('brand-header-weight')?.value || '400'),
     headerFontRole:     document.getElementById('brand-header-font-role')?.value || 'body',
     headerColorCustom:  (document.getElementById('brand-header-color-enabled')?.checked
@@ -4998,7 +5005,7 @@ async function runTriagem() {
   if (usarBusca) {
     prompt = `Você é um especialista em análise narrativa para conteúdo de Instagram. Sua tarefa tem DUAS partes obrigatórias:
 
-PARTE 1 — PESQUISA REAL: Use a ferramenta web_search para buscar 3-4 fontes reais e confiáveis sobre o tema do insumo abaixo. Pesquise de forma ativa — não invente URLs. Só inclua no JSON fontes que você realmente encontrou e leu via web_search.
+PARTE 1 — PESQUISA REAL: Use a ferramenta web_search para buscar 3-4 fontes reais e confiáveis sobre o tema do insumo abaixo.${_fontesConfiancaPrompt()} Pesquise de forma ativa — não invente URLs. Só inclua no JSON fontes que você realmente encontrou e leu via web_search.
 
 PARTE 2 — ANÁLISE: Com base no insumo e nas fontes encontradas, produza a triagem narrativa.
 
@@ -5076,7 +5083,7 @@ REGRAS CRÍTICAS:
 - Busque dados reais sobre: "${analise.tema_central}"
 - NUNCA invente percentuais ou estatísticas — use APENAS dados encontrados via web_search
 - Se não encontrar dado numérico verificável, descreva o argumento qualitativo com a fonte
-- Só inclua fontes com URLs reais retornadas pela busca
+- Só inclua fontes com URLs reais retornadas pela busca${_fontesConfiancaPrompt()}
 
 Retorne APENAS este JSON (sem markdown):
 {"evidencias_externas":["dado ou argumento real (Fonte: Nome do Veículo)","dado ou argumento real (Fonte: Nome do Veículo)"],"fontes":[{"titulo":"título real","veiculo":"nome","url":"url_exata_da_busca","relevancia":"Alta|Média"}]}`;
@@ -5435,6 +5442,7 @@ COMO PESQUISAR
 - Use web_search em português E em inglês (e em outros idiomas se o tema pedir): estudos de universidades, revistas científicas, órgãos oficiais, institutos de pesquisa e veículos de referência do mundo todo.
 - Prefira a fonte primária (o estudo, a instituição, o órgão, a empresa citada) à matéria que só a comenta. Se achar só a matéria, informe o estudo citado nela.
 - FONTES ACEITAS: a fonte primária ou um veículo de referência (jornal, revista ou portal com redação própria, ex.: Folha, Estadão, Valor, Exame, Meio & Mensagem, Reuters, Bloomberg, The Guardian, HBR). DESCARTE páginas de "estatísticas", listas de números e blogs de SEO ou de empresas que só agregam dados de terceiros (ex.: "50 estatísticas de branding", "segundo Gartner e Digital Silk"). Se o número só aparece nesse tipo de página, procure a fonte original; não achou, não use.
+${_fontesConfiancaPrompt().trim()}
 - BLOG DE AGÊNCIA NÃO É PROVA: site de agência, estúdio de design, consultoria ou empresa que vende o serviço do tema (ex.: blogs de agências de branding, "/blog/" de empresas) é opinião comercial. Nunca use como fonte da prova, mesmo que cite números.
 - DATA: prefira dados de ${ano - 3} em diante. Dado mais antigo só se for um clássico muito citado e insubstituível, e então o ano entra no "dado" (ex.: "Em 2019, ..."). Trabalho acadêmico isolado e antigo (TCC, dissertação, tese) não serve como prova principal.
 - CASO DO INSUMO: se o insumo traz uma notícia ou um caso concreto (marca, empresa, pessoa, evento com nome), a PRIMEIRA prova é sobre o próprio caso: o número ou fato central dele, de uma fonte de referência. As demais sustentam o argumento em volta do caso.
@@ -5458,15 +5466,32 @@ Retorne APENAS este JSON (sem markdown):
 const _PLATAFORMA_BLOG = /(^|\.)(medium\.com|substack\.com|beehiiv\.com|linkedin\.com|blogspot\.com|wordpress\.com|tumblr\.com|wixsite\.com|webnode\.\w+|instagram\.com|tiktok\.com|facebook\.com|x\.com|twitter\.com|threads\.net)$/i;
 // Casas de pesquisa e inteligência de mercado publicam em "/blogs/" ou "/insights/" e continuam sendo fonte: nunca ficam de fora
 const _FONTE_PESQUISA = /(^|\.)(wgsn\.com|fitt\.co|mckinsey\.com|bcg\.com|bain\.com|deloitte\.com|pwc\.com|accenture\.com|kpmg\.com|ey\.com|kantar\.com|kantaribopemedia\.com|nielsen\.com|nielseniq\.com|ipsos\.com|edelman\.com|euromonitor\.com|gartner\.com|forrester\.com|thinkwithgoogle\.com|hbr\.org|mintel\.com|trendwatching\.com|datareportal\.com|pewresearch\.org|similarweb\.com|cbinsights\.com|ibge\.gov\.br|sebrae\.com\.br|fgv\.br)$/i;
+// Fontes de confiança da marca: domínios escritos na Identidade ("https://www.wgsn.com/en" → "wgsn.com")
+function _dominiosDe(txt) {
+  return [...new Set(String(txt || '').split(/[\s,;]+/).map(t => t.trim().toLowerCase()
+    .replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0]).filter(d => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))].slice(0, 20);
+}
+function _fontesConfianca(b) { return _dominiosDe((b || getActiveBrand() || {}).fontesConfianca || ''); }
+function _fonteDeConfianca(url) {
+  let h = '';
+  try { h = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return false; }
+  return _fontesConfianca().some(d => h === d || h.endsWith('.' + d));
+}
+// Trecho para os prompts de pesquisa
+function _fontesConfiancaPrompt() {
+  const f = _fontesConfianca();
+  return f.length ? `\n- FONTES DE CONFIANÇA DA MARCA: ${f.join(', ')}. Procure nelas primeiro (ex.: "site:${f[0]} tema"); conteúdo desses sites vale como fonte de referência, mesmo quando publicado em blog. Se não acharem nada sobre o assunto, siga a pesquisa normal.` : '';
+}
+
 function _fonteBlog(url, veiculo) {
   let u = null;
   try { u = new URL(url); } catch (e) {}
-  if (u && _FONTE_PESQUISA.test(u.hostname)) return false;
+  if (u && (_FONTE_PESQUISA.test(u.hostname) || _fonteDeConfianca(url))) return false;
   if (u && (_PLATAFORMA_BLOG.test(u.hostname) || /^blog\./i.test(u.hostname) || /\/(blog|artigos-do-blog)\//i.test(u.pathname))) return true;
   return /\b(blog|newsletter|substack|medium)\b/i.test(veiculo || '');
 }
 function _relevanciaFontes(list) {
-  return (list || []).map(f => _fonteBlog(f.url, f.veiculo) ? { ...f, relevancia: 'Média' } : f);
+  return (list || []).map(f => _fonteDeConfianca(f.url) ? { ...f, relevancia: 'Alta' } : _fonteBlog(f.url, f.veiculo) ? { ...f, relevancia: 'Média' } : f);
 }
 
 // Garante o formato atual (sessões antigas só tinham dado + fonte_titulo) e dá uma letra fixa a cada prova
@@ -14319,7 +14344,7 @@ async function _trFetch(body) {
 function _trBrandBody() {
   const b = getActiveBrand() || {};
   const territorios = String(b.territorios || '').split(/[,;\n]/).map(t => t.trim()).filter(Boolean);
-  return { brand_id: b.id || '', brand_name: b.name || '', nicho: b.nicho || '', tagline: b.tagline || '', territorios, linha: b.linha || '' };
+  return { brand_id: b.id || '', brand_name: b.name || '', nicho: b.nicho || '', tagline: b.tagline || '', territorios, linha: b.linha || '', fontes: _fontesConfianca(b) };
 }
 
 // Mostra o bloco na tela de início. Ao abrir, só lê o que já está guardado (sem custo).
@@ -14335,7 +14360,7 @@ function renderTrends() {
     canvas.insertBefore(box, empty);
   }
   const bb = _trBrandBody();
-  const key = bb.brand_id + '|' + bb.nicho + '|' + bb.territorios.join(',') + '|' + bb.linha.length + ':' + bb.linha.slice(0, 40);
+  const key = bb.brand_id + '|' + bb.nicho + '|' + bb.territorios.join(',') + '|' + bb.linha.length + ':' + bb.linha.slice(0, 40) + '|' + bb.fontes.join(',');
   if (TR.nichoKey !== key) {
     TR.nichoKey = key; TR.nicho = null; TR.error = ''; TR.territorios = null;
     if (bb.nicho) _trFetch({ ...bb, cache_only: true }).then(d => {
