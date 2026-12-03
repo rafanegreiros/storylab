@@ -169,6 +169,14 @@ header {
   flex-shrink: 0;
 }
 .icon-btn:hover { border-color: var(--ink); color: var(--ink); }
+/* Marca ativa (topo): avatar + nome; clique abre a Identidade para trocar */
+.brand-chip { display:flex; align-items:center; gap:7px; height:32px; padding:0 11px 0 4px; border:1px solid var(--border); border-radius:16px; background:transparent; cursor:pointer; color:var(--ink); font-family:'Roboto',sans-serif; font-size:0.74rem; max-width:200px; flex-shrink:1; min-width:0; transition:border-color 0.15s; }
+.brand-chip:hover { border-color: var(--ink); }
+.brand-chip .bcp-av { width:24px; height:24px; border-radius:50%; overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:var(--brand-primary,#0071e3); color:#fff; font-weight:700; font-size:0.6rem; }
+.brand-chip .bcp-av img { width:100%; height:100%; object-fit:cover; }
+.brand-chip .bcp-lbl { display:flex; flex-direction:column; align-items:flex-start; line-height:1.1; min-width:0; }
+.brand-chip .bcp-k { font-size:0.52rem; letter-spacing:0.8px; text-transform:uppercase; color:var(--muted); }
+.brand-chip .bcp-n { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:140px; }
 .icon-btn svg { width: 16px; height: 16px; }
 
 /* ── LAYOUT ── */
@@ -2192,9 +2200,11 @@ body.mob-ed-open { overflow:hidden; }
   /* Hide all header-right items except dots and hamburger */
   .header-right > .icon-btn,
   .header-right > .badge,
-  .header-right > button:not(#hamburger-btn) {
+  .header-right > button:not(#hamburger-btn):not(#brand-chip) {
     display: none;
   }
+  .brand-chip { max-width: 150px; padding-right: 9px; }
+  .brand-chip .bcp-n { max-width: 96px; }
   .step-indicator { display: none; }
 
   /* Show hamburger */
@@ -2880,6 +2890,7 @@ body.mob-ed-open { overflow:hidden; }
   <div class="header-right">
     <span class="usage-badge" id="usage-badge" title="Carrosséis criados este mês. O limite renova no dia 1º." style="display:none"></span>
     <button class="icon-btn" onclick="openControl()" title="Controle de gastos" id="control-btn" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-7"/></svg></button>
+    <button class="brand-chip" id="brand-chip" onclick="openBrand()" title="Marca ativa: os carrosséis novos saem com ela. Clique para trocar ou editar."></button>
     <button class="icon-btn" onclick="openHistory()" title="Histórico" id="history-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></button>
     <button class="icon-btn" onclick="openTemplateManager()" title="Templates"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
     <button class="icon-btn" onclick="openBrand()" title="Identidade Visual"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M 7 17h.01"/><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8"/></svg></button>
@@ -3504,6 +3515,7 @@ function getActiveBrandId() {
 function setActiveBrandId(id) {
   localStorage.setItem('storylab_active_brand_id', id);
   _kvPush('active_brand_id');
+  try { _paintBrandChip(); } catch (e) {}
 }
 
 // Plan limits (checked locally with backend as source of truth)
@@ -3628,8 +3640,21 @@ function getBrand() {
   } catch { return {...BRAND_DEFAULTS}; }
 }
 
+// Chip do topo com a marca ativa
+function _paintBrandChip() {
+  const el = document.getElementById('brand-chip');
+  if (!el) return;
+  const b = getActiveBrand();
+  if (!b) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const ini = (b.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const av = b.avatarImg && !/^\[/.test(b.avatarImg) ? `<img src="${b.avatarImg}" alt=""/>` : _escHtml(ini);
+  el.innerHTML = `<span class="bcp-av">${av}</span><span class="bcp-lbl"><span class="bcp-k">Marca ativa</span><span class="bcp-n">${_escHtml(b.name || 'Sem nome')}</span></span>`;
+}
+
 function applyBrandToCards() {
   const b = getBrand();
+  try { _paintBrandChip(); } catch (e) {}
   loadBrandFonts(b);
 
   const root = document.documentElement;
@@ -4823,7 +4848,7 @@ function buildSourcesHtmlFromList(sourcesList) {
         ${s.titulo ? `<span class="source-title">${s.titulo}</span>` : ''}
         ${s.url ? ` · <a href="${s.url}" target="_blank" style="color:var(--accent)">↗ Abrir</a>` : '<span style="font-size:0.7rem;color:var(--muted);opacity:0.6">· sem URL</span>'}
       </div>
-      ${s.relevancia ? `<div class="source-rel">${s.relevancia} - ${s.autor||''}</div>` : ''}
+      ${s.relevancia ? `<div class="source-rel">${s.relevancia}${s.autor ? ' · ' + s.autor : ''}</div>` : ''}
     </div>`).join('');
   return `<div class="sources-box">
     <div class="sources-title">${bookIcon} ${isMulti ? 'Fontes' : 'Fonte'}</div>
@@ -4984,6 +5009,7 @@ REGRAS CRÍTICAS para o campo "fontes":
 - NUNCA invente ou suponha URLs — use APENAS URLs retornadas pela web_search
 - Se não encontrou uma fonte real, deixe o array com menos itens (melhor ter 2 reais do que 4 inventadas)
 - O campo "url" deve ser a URL exata encontrada na busca, não uma URL construída
+- NÃO use blog de agência, estúdio, consultoria ou empresa que vende serviço (ex.: páginas "/blog/" de agências de branding): é opinião comercial, não fonte. "relevancia": "Alta" só para fonte primária (estudo, órgão, a própria empresa do caso) ou veículo de referência com redação própria; o resto é "Média".
 
 REGRAS CRÍTICAS para "evidencias":
 - Cada evidência deve citar sua fonte entre parênteses: "Argumento ou dado real (Fonte: Nome do Site)"
@@ -4999,7 +5025,7 @@ Retorne APENAS este JSON válido (sem markdown):
       await finishStepLoading();
       const data = extractJSON(res);
       S.triagem = data;
-      if (data.fontes?.length) S.sources = data.fontes;
+      if (data.fontes?.length) S.sources = _relevanciaFontes(data.fontes);
       // A notícia escolhida em "Em alta agora" continua como primeira fonte
       if (S.trendSource && !(S.sources || []).some(f => f.url && f.url === S.trendSource.url)) S.sources = [S.trendSource, ...(S.sources || [])];
       S.step = 1; initSidebar(); renderTriagem();
@@ -5071,7 +5097,7 @@ Retorne APENAS este JSON (sem markdown):
         // Add external sources to S.sources
         if (validacao.fontes?.length) {
           const sourcesExistentes = S.sources || [];
-          S.sources = [...sourcesExistentes, ...validacao.fontes];
+          S.sources = [...sourcesExistentes, ..._relevanciaFontes(validacao.fontes)];
         }
 
         initSidebar(); renderTriagem();
@@ -5377,7 +5403,7 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
     startStepLoading({ etapa: 2, total: 2, label: 'Buscando provas na web', modo: 'busca', estSeg: 28 });
     const provasData = extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, estrutura.mecanismo, 4), 2600));
     await finishStepLoading();
-    const provas = _normProvas(provasData.provas || []);
+    const provas = _normProvas((provasData.provas || []).filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo)));
 
     // Merge estrutura + provas
     S.espinha = {
@@ -5409,6 +5435,7 @@ COMO PESQUISAR
 - Use web_search em português E em inglês (e em outros idiomas se o tema pedir): estudos de universidades, revistas científicas, órgãos oficiais, institutos de pesquisa e veículos de referência do mundo todo.
 - Prefira a fonte primária (o estudo, a instituição, o órgão, a empresa citada) à matéria que só a comenta. Se achar só a matéria, informe o estudo citado nela.
 - FONTES ACEITAS: a fonte primária ou um veículo de referência (jornal, revista ou portal com redação própria, ex.: Folha, Estadão, Valor, Exame, Meio & Mensagem, Reuters, Bloomberg, The Guardian, HBR). DESCARTE páginas de "estatísticas", listas de números e blogs de SEO ou de empresas que só agregam dados de terceiros (ex.: "50 estatísticas de branding", "segundo Gartner e Digital Silk"). Se o número só aparece nesse tipo de página, procure a fonte original; não achou, não use.
+- BLOG DE AGÊNCIA NÃO É PROVA: site de agência, estúdio de design, consultoria ou empresa que vende o serviço do tema (ex.: blogs de agências de branding, "/blog/" de empresas) é opinião comercial. Nunca use como fonte da prova, mesmo que cite números.
 - DATA: prefira dados de ${ano - 3} em diante. Dado mais antigo só se for um clássico muito citado e insubstituível, e então o ano entra no "dado" (ex.: "Em 2019, ..."). Trabalho acadêmico isolado e antigo (TCC, dissertação, tese) não serve como prova principal.
 - CASO DO INSUMO: se o insumo traz uma notícia ou um caso concreto (marca, empresa, pessoa, evento com nome), a PRIMEIRA prova é sobre o próprio caso: o número ou fato central dele, de uma fonte de referência. As demais sustentam o argumento em volta do caso.
 - Use APENAS dados encontrados na busca. Não invente números, nomes ou datas. Melhor 2 provas fortes do que 4 fracas.
@@ -5425,6 +5452,21 @@ CADA PROVA PRECISA SER FUNCIONAL PARA A DISCUSSÃO
 
 Retorne APENAS este JSON (sem markdown):
 {"provas":[{"manchete_pt":"","dado":"","origem":"","sustenta":"","ponto":"","card":false,"fonte_titulo":"título original, no idioma da fonte","fonte_veiculo":"nome do veículo ou da instituição","fonte_url":"url real retornada pela busca","fonte_data":"mês e ano da publicação, se houver","idioma":"pt, en..."}]}`;
+}
+
+// Blog de agência/empresa ou plataforma de post (não segura uma prova): /blog/, blog., Medium, Substack, LinkedIn...
+const _PLATAFORMA_BLOG = /(^|\.)(medium\.com|substack\.com|beehiiv\.com|linkedin\.com|blogspot\.com|wordpress\.com|tumblr\.com|wixsite\.com|webnode\.\w+|instagram\.com|tiktok\.com|facebook\.com|x\.com|twitter\.com|threads\.net)$/i;
+// Casas de pesquisa e inteligência de mercado publicam em "/blogs/" ou "/insights/" e continuam sendo fonte: nunca ficam de fora
+const _FONTE_PESQUISA = /(^|\.)(wgsn\.com|fitt\.co|mckinsey\.com|bcg\.com|bain\.com|deloitte\.com|pwc\.com|accenture\.com|kpmg\.com|ey\.com|kantar\.com|kantaribopemedia\.com|nielsen\.com|nielseniq\.com|ipsos\.com|edelman\.com|euromonitor\.com|gartner\.com|forrester\.com|thinkwithgoogle\.com|hbr\.org|mintel\.com|trendwatching\.com|datareportal\.com|pewresearch\.org|similarweb\.com|cbinsights\.com|ibge\.gov\.br|sebrae\.com\.br|fgv\.br)$/i;
+function _fonteBlog(url, veiculo) {
+  let u = null;
+  try { u = new URL(url); } catch (e) {}
+  if (u && _FONTE_PESQUISA.test(u.hostname)) return false;
+  if (u && (_PLATAFORMA_BLOG.test(u.hostname) || /^blog\./i.test(u.hostname) || /\/(blog|artigos-do-blog)\//i.test(u.pathname))) return true;
+  return /\b(blog|newsletter|substack|medium)\b/i.test(veiculo || '');
+}
+function _relevanciaFontes(list) {
+  return (list || []).map(f => _fonteBlog(f.url, f.veiculo) ? { ...f, relevancia: 'Média' } : f);
 }
 
 // Garante o formato atual (sessões antigas só tinham dado + fonte_titulo) e dá uma letra fixa a cada prova
@@ -6138,7 +6180,7 @@ Já usadas (não repetir fonte nem dado): ${lista.map(p => `${p.dado} [${p.fonte
   try {
     const data = extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, e.mecanismo, 1, extra), 1600));
     await finishStepLoading();
-    const nova = _normProvas((data.provas || []).slice(0, 1), lista.map(p => p.id))[0];
+    const nova = _normProvas((data.provas || []).filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo)).slice(0, 1), lista.map(p => p.id))[0];
     if (!nova) throw new Error('nenhuma prova nova com dado verificável foi encontrada');
     nova.uso = atual ? atual.uso : 'texto';
     if (atual) {
