@@ -3150,6 +3150,9 @@ body.mob-ed-open { overflow:hidden; }
             <option value="equilibrado">Equilibrado — alguns cards com a cor principal</option>
             <option value="marcante">Marcante — mais cards coloridos, inclusive capa e fechamento</option>
           </select>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.72rem;color:var(--ink2);cursor:pointer;">
+            <input type="checkbox" id="brand-titulo-marca" style="cursor:pointer;flex-shrink:0;"> <span>Títulos na cor da marca <span style="color:var(--muted)">(nos cards claros)</span></span>
+          </label>
         </div>
       </div>
 
@@ -3929,6 +3932,7 @@ function openBrand() {
   if (document.getElementById('brand-support')) { document.getElementById('brand-support').value = b.support || '#ffb400'; document.getElementById('brand-support-on').checked = !!b.support; }
   if (document.getElementById('brand-type-level')) document.getElementById('brand-type-level').value = b.typeLevel || 'editorial';
   if (document.getElementById('brand-cor-cards')) document.getElementById('brand-cor-cards').value = b.corCards || 'discreto';
+  if (document.getElementById('brand-titulo-marca')) document.getElementById('brand-titulo-marca').checked = !!b.tituloMarca;
   document.getElementById('brand-handle').value = b.handle || '';
   document.getElementById('brand-tagline').value = b.tagline || '';
   document.getElementById('brand-year').value = b.year || new Date().getFullYear();
@@ -4242,6 +4246,7 @@ function saveBrand() {
     support:     document.getElementById('brand-support-on')?.checked ? document.getElementById('brand-support').value : '',
     typeLevel:   document.getElementById('brand-type-level')?.value || 'editorial',
     corCards:    document.getElementById('brand-cor-cards')?.value || 'discreto',
+    tituloMarca: !!document.getElementById('brand-titulo-marca')?.checked,
     handle:   document.getElementById('brand-handle').value.trim(),
     tagline:  document.getElementById('brand-tagline').value.trim(),
     year:     document.getElementById('brand-year').value.trim(),
@@ -6510,13 +6515,21 @@ function _applyAutoColors(card, b) {
   const tBg = _titleBg(card), bBg = _bodyBg(card);
   const tInk = _inkFor(tBg), bInk = _inkFor(bBg);
   // Título e corpo: neutros, a não ser que o template use uma cor da marca de propósito
-  if (card.title.color === '$auto') card.title.color = tInk;
+  const tituloAuto = card.title.color === '$auto';
+  if (tituloAuto) card.title.color = tInk;
   else card.title.color = _brandColorOn(tBg, card.title.color, b) || tInk;
+  // "Títulos na cor da marca" (Identidade): em fundo claro, o título sai na cor principal
+  let tituloNaMarca = false;
+  if (tituloAuto && b.tituloMarca && _lum(tBg) > 0.5 && _hexRgb(b.primary) && _contrastRatio(_hexRgb(b.primary), _hexRgb(tBg)) >= 3) {
+    card.title.color = b.primary; tituloNaMarca = true;
+  }
   if (card.body.color === '$auto') card.body.color = bInk === '#ffffff' ? 'rgba(255,255,255,0.9)' : '#2b2926';
   // Destaque das palavras-chave
   if (card.emphasis === 'color') {
     const c = _brandColorOn(tBg, card.emphasisColor, b);
     if (c) card.emphasisColor = c; else card.emphasis = 'bold';
+    // Título já está na cor da marca: o destaque na mesma cor sumiria, então vai para a tinta escura
+    if (tituloNaMarca && card.emphasis === 'color' && String(card.emphasisColor).toLowerCase() === String(card.title.color).toLowerCase()) card.emphasisColor = tInk;
   } else if (card.emphasis === 'highlight') {
     // marca-texto: a cor fica atrás do texto → precisa contrastar com o texto (não com o fundo)
     const ink = _hexRgb(tInk);
