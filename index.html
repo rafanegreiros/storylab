@@ -5749,12 +5749,26 @@ function _creditoInsumo() {
 }
 // A marca não informa material para enviar: CTA que promete entrega vira um pedido de salvar.
 const CTA_PROMESSA_RE = /\b(receb\w*|ganh\w*|baix\w*)\b|\b(te|lhe) (envio|mando)\b|\b(no|pelo|via) (direct|dm|inbox)\b|\bna bio\b|\blink\b|checklist|e-?book|\bpdf\b|planilha|\bmaterial\b/i;
+// Sugestões de CTA do roteiro (sem promessa de material, sem repetir o CTA atual); sem elas, opções genéricas
+function _ctaOpcoesLimpas(lista, atual) {
+  const vistos = new Set([_plainText(atual || '').toLowerCase().trim()]);
+  return (Array.isArray(lista) ? lista : []).map(t => String(t || '').trim()).filter(Boolean)
+    .filter(t => !CTA_PROMESSA_RE.test(_plainText(t)) && _words(_plainText(t)) <= 9)
+    .filter(t => { const k = _plainText(t).toLowerCase(); if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 3);
+}
+const CTA_GENERICOS = ['**Salve** para rever depois', '**Envie** para quem precisa ver', '**Siga** para mais'];
+function _ctaSugestoes(atual) {
+  const base = (S.roteiro?.ctaOpcoes || []).length ? S.roteiro.ctaOpcoes : CTA_GENERICOS;
+  const a = _plainText(atual || '').toLowerCase().trim();
+  return base.filter(t => _plainText(t).toLowerCase().trim() !== a).slice(0, 3);
+}
+
 function _ctaSeguro(cta) {
   const t = (cta || '').trim();
   if (!t || !CTA_PROMESSA_RE.test(_plainText(t))) return t;
   return '**Salve** para rever quando precisar';
 }
-const CTA_REGRA = `UMA única ação curta (máx. 9 palavras), específica do tema, que o leitor faz no próprio post: salvar, enviar a alguém ou comentar a opinião dele. Ex.: "**Salve** para revisar antes do próximo rebranding", "Comente: sua marca **promete** o quê?", "Envie para quem vai **mudar o logo**". PROIBIDO prometer material ou entrega (checklist, guia, e-book, diagnóstico, link, "receba no direct", "na bio"): a marca não informou que tem esse material. Marque a palavra-chave com **.`;
+const CTA_REGRA = `UM gatilho curto (máx. 7 palavras): a mensagem já foi dita na conclusão e nos últimos cards, o CTA só aciona. Ação que o leitor faz no próprio post: salvar, enviar a alguém, seguir ou comentar a opinião dele. Ex.: "**Salve** para o seu planejamento de Natal", "**Envie** para quem precisa ver isso", "**Siga** para mais casos assim". PROIBIDO prometer material ou entrega (checklist, guia, e-book, diagnóstico, link, "receba no direct", "na bio"): a marca não informou que tem esse material. Marque a palavra-chave com **.`;
 
 async function runRoteiro() {
   document.getElementById('primary-btn').disabled = true;
@@ -5771,15 +5785,17 @@ ${ROTEIRO_REGRAS}${_regrasMarca()}
 - "conclusao": fechamento em 1 a 2 frases que amarra a tese (não é CTA), no máximo 25 palavras.
 - "fechamento": 1 frase curta que complementa a conclusão SEM pedir ação (ou string vazia).
 - "cta": ${CTA_REGRA}
+- "cta_opcoes": 3 alternativas ao cta, com a mesma regra e ações diferentes entre si (uma de salvar, uma de enviar, uma de seguir), ligadas ao assunto.
 - "credito": deixe vazio (o sistema preenche).
 
 Responda SOMENTE com JSON válido:
-{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","fechamento":"","cta":"","credito":""}`;
+{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","fechamento":"","cta":"","cta_opcoes":["","",""],"credito":""}`;
   try {
     const data = extractJSON(await callClaude(prompt, 4000, 4, 150000));
     if (!data.blocos?.length) throw new Error('O roteiro veio vazio. Tente novamente.');
     await finishStepLoading();
     data.cta = _ctaSeguro(data.cta);
+    data.ctaOpcoes = _ctaOpcoesLimpas(data.cta_opcoes, data.cta); delete data.cta_opcoes;
     data.credito = _creditoInsumo();
     S.roteiro = data;
     S.roteiroCompleto = null;
@@ -6331,7 +6347,7 @@ function _layoutBoxText(card) {
 function _fitCta(card) {
   if (!card.cta?.visible || !card.cta.text) return;
   const ctx = (_fitCta._c || (_fitCta._c = document.createElement('canvas'))).getContext('2d');
-  const plain = _plainText(card.cta.text), maxW = 320 - 2 * _padX(card) - 32 - 3;
+  const plain = _plainText(card.cta.text) + (card.cta.variant === 'texto' ? ' →' : ''), maxW = 320 - 2 * _padX(card) - (card.cta.variant === 'texto' ? 0 : 32) - 3;
   let fs = 12.5;
   while (fs > 9) { ctx.font = `700 ${fs}px 'Poppins', sans-serif`; if (ctx.measureText(plain).width <= maxW) break; fs -= 0.5; }
   card.cta.fontSize = fs;
@@ -6675,9 +6691,14 @@ function _buildCardsV2(items, tpl, b) {
     card.provas = it.provas || [];
     if (it.drag) card.drag = JSON.parse(JSON.stringify(it.drag));
     if (it.role === 'fechamento' && it.ctaText) {
-      // Com botão: a chamada vai no botão. Sem botão (família de post): entra no fim do texto
+      // Com botão: a chamada vai no botão. Sem botão (família de post): vira um bloco final de texto destacado
       if (card.cta.visible) card.cta.text = it.ctaText;
-      else card.body.text = [card.body.text, it.ctaText].filter(Boolean).join(' ');
+      else {
+        card.cta.visible = true; card.cta.variant = 'texto'; card.cta.text = it.ctaText;
+        const bg = _bodyBg(card);
+        card.cta.textColor = _brandColorOn(bg, b.accent, b) || _inkFor(bg);
+        card.cta.emphasisColor = card.cta.textColor;
+      }
     }
     // Foto do usuário (ao trocar o template de um carrossel pronto)
     if (it.imageSrc) {
@@ -8175,14 +8196,14 @@ function renderCardHtml(card, idx, total) {
 
   // Layer: CTA button
   if (card.cta.visible) {
-    const outline = card.cta.variant === 'outline';
+    const outline = card.cta.variant === 'outline', texto = card.cta.variant === 'texto';
     const ctaHtml = inlineTreeToHtml(parseInlineTree(card.cta.text || ''), { mode: 'color', color: card.cta.emphasisColor || card.cta.textColor });
-    layers += `<div style="position:absolute;bottom:20px;left:${_padX(card)}px;right:${_padX(card)}px;z-index:6;">
+    layers += `<div style="position:absolute;bottom:20px;left:${_padX(card)}px;right:${_padX(card)}px;z-index:6;${texto ? 'display:flex;align-items:center;' : ''}">
       <div contenteditable="true" spellcheck="false"
         data-field="cta" data-idx="${idx}"
         onblur="updateCardText(${idx},'cta',this)"
-        style="background:${outline ? 'transparent' : card.cta.bgColor};color:${card.cta.textColor};border:1.5px solid ${outline ? (card.cta.borderColor || card.cta.bgColor) : 'transparent'};border-radius:${card.cta.radius}px;height:38px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:'Poppins',sans-serif;font-size:${card.cta.fontSize || 12.5}px;line-height:1;font-weight:700;text-align:center;cursor:text;outline:none;"
-      ><span style="white-space:pre;">${ctaHtml}</span></div>
+        style="background:${outline || texto ? 'transparent' : card.cta.bgColor};color:${card.cta.textColor};border:1.5px solid ${outline ? (card.cta.borderColor || card.cta.bgColor) : 'transparent'};border-radius:${card.cta.radius}px;height:38px;box-sizing:border-box;padding:${texto ? '0' : '0 16px'};display:${texto ? 'inline-flex' : 'flex'};align-items:center;justify-content:${texto ? 'flex-start' : 'center'};white-space:nowrap;font-family:'Poppins',sans-serif;font-size:${card.cta.fontSize || 12.5}px;line-height:1;font-weight:700;text-align:${texto ? 'left' : 'center'};cursor:text;outline:none;"
+      ><span style="white-space:pre;">${ctaHtml}</span></div>${texto ? `<span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:${card.cta.fontSize || 12.5}px;color:${card.cta.textColor};margin-left:6px;pointer-events:none;">→</span>` : ''}
     </div>`;
   }
 
@@ -8931,7 +8952,16 @@ function updateCardText(idx, field, text) {
   if (text === current) return;
   if (field === 'title') S.cards[idx].title.text = text;
   else if (field === 'body') S.cards[idx].body.text = text;
-  else if (field === 'cta') S.cards[idx].cta.text = text;
+  else if (field === 'cta') {
+    S.cards[idx].cta.text = text;
+    // A descrição do post repete o CTA do card final: editou o botão, a descrição acompanha
+    const antes = _plainText(current || '').trim(), depois = _plainText(text || '').trim();
+    if (antes && depois && S.postDescricao && S.postDescricao.includes(antes)) {
+      S.postDescricao = S.postDescricao.replace(antes, depois);
+      const el = document.getElementById('post-descricao');
+      if (el) el.textContent = S.postDescricao;
+    }
+  }
   clearTimeout(_cardEditSaveTimer);
   _cardEditSaveTimer = setTimeout(() => { autoSave(); }, 1500);
 }
@@ -9671,19 +9701,33 @@ function renderCardSidebar() {
         })()}
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;padding:12px 0 0;">
-        <div style="font-size:0.58rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:2px;">Botão CTA</div>
+        <div style="font-size:0.58rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:2px;">Chamada (CTA)</div>
         ${toggle('Visível', card.cta.visible, `toggleCta(${idx})`)}
         ${card.cta.visible ? `
           <div style="margin-top:6px;display:flex;flex-direction:column;gap:8px;">
             <div>
+              <div class="field-label">Frase</div>
+              <input class="modal-input" type="text" value="${_escHtml(_plainText(card.cta.text || '')).replace(/"/g, '&quot;')}" maxlength="70" onchange="setCtaFrase(${idx},this.value)" style="margin-bottom:0;padding:7px 9px;font-size:0.78rem;" placeholder="Ex.: Salve para o seu planejamento"/>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">
+                ${_ctaSugestoes(card.cta.text).map(t => `<button onclick="setCtaFrase(${idx}, decodeURIComponent('${encodeURIComponent(t).replace(/'/g, '%27')}'))" title="Usar esta chamada" style="padding:4px 8px;border-radius:12px;border:1px solid var(--border);background:transparent;font-size:0.66rem;color:var(--ink2);cursor:pointer;">${_escHtml(_plainText(t))}</button>`).join('')}
+              </div>
+              <div style="font-size:0.6rem;color:var(--muted);margin-top:5px;line-height:1.4;">Gatilho curto: a mensagem já está nos últimos cards. "Comente PALAVRA para receber" só se você tiver o material e a automação prontos.</div>
+            </div>
+            <div>
+              <div class="field-label">Estilo</div>
+              <div style="display:flex;gap:4px;">
+                ${[['solid', 'Botão'], ['outline', 'Contorno'], ['texto', 'Texto']].map(([v, l]) => { const on = (card.cta.variant || 'solid') === v || (v === 'solid' && !['outline', 'texto'].includes(card.cta.variant)); return `<button onclick="setCtaVariant(${idx},'${v}')" style="flex:1;padding:5px;border-radius:5px;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border)'};background:transparent;font-size:0.68rem;color:${on ? 'var(--accent)' : 'var(--ink2)'};cursor:pointer;">${l}</button>`; }).join('')}
+              </div>
+            </div>
+            ${card.cta.variant === 'texto' ? '' : `<div>
               <div class="field-label">Cor fundo</div>
               ${colorSwatches('cta-bg', card.cta.bgColor, `(c)=>setCtaBg(${idx},c)`)}
-            </div>
+            </div>`}
             <div>
               <div class="field-label">Cor texto</div>
               ${colorSwatches('cta-text', card.cta.textColor, `(c)=>setCtaText(${idx},c)`)}
             </div>
-            ${slider('Arredondamento', card.cta.radius, 0, 100, 4, `(v)=>setCtaRadius(${idx},v)`)}
+            ${card.cta.variant === 'texto' ? '' : slider('Arredondamento', card.cta.radius, 0, 100, 4, `(v)=>setCtaRadius(${idx},v)`)}
           </div>` : ''}
       </div>
     </div>
@@ -11115,6 +11159,24 @@ function _updateSepPreview() {
   }
 }
 
+// Frase do CTA pelo painel (campo ou sugestão): passa por updateCardText para a descrição do post acompanhar
+function setCtaFrase(idx, txt) {
+  const c = S.cards[idx]; if (!c) return;
+  let t = String(txt || '').trim();
+  if (!t) return;
+  if (!/\*\*/.test(t)) t = t.replace(/^(\S+)/, '**$1**');      // destaca a primeira palavra (o verbo), como o roteiro faz
+  updateCardText(idx, 'cta', t);
+  fitCardText(c); refreshCard(idx); renderCardSidebar();
+}
+function setCtaVariant(idx, v) {
+  const c = S.cards[idx]; if (!c) return;
+  c.cta.variant = v;
+  const b = getBrand(), bg = _bodyBg(c);
+  if (v === 'texto') { c.cta.textColor = _brandColorOn(bg, b.accent, b) || _inkFor(bg); c.cta.emphasisColor = c.cta.textColor; }
+  else if (v === 'outline') { c.cta.borderColor = _brandColorOn(bg, c.cta.bgColor, b) || _inkFor(bg); c.cta.textColor = _inkFor(bg); c.cta.emphasisColor = _brandColorOn(bg, b.accent, b) || c.cta.textColor; }
+  else { c.cta.bgColor = c.cta.bgColor && c.cta.bgColor !== 'transparent' ? c.cta.bgColor : (b.accent || b.primary); c.cta.textColor = _inkFor(c.cta.bgColor); c.cta.emphasisColor = _brandColorOn(c.cta.bgColor, b.accent, b) || c.cta.textColor; }
+  fitCardText(c); refreshCard(idx); renderCardSidebar(); pushUndoSnapshot(); autoSave();
+}
 function toggleCta(idx) { S.cards[idx].cta.visible = !S.cards[idx].cta.visible; refreshCard(idx); renderCardSidebar(); }
 function setCtaBg(idx, color) { S.cards[idx].cta.bgColor = color; refreshCard(idx); renderCardSidebar(); }
 function setCtaText(idx, color) { S.cards[idx].cta.textColor = color; refreshCard(idx); renderCardSidebar(); }
@@ -13058,9 +13120,11 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
     const btnW   = EXW - btnX * 2;
     const btnR   = Math.min(card.cta.radius * SC, btnH / 2);
     const ctaFS  = (card.cta.fontSize || 12.5) * SC;
-    const outline = card.cta.variant === 'outline';
+    const outline = card.cta.variant === 'outline', texto = card.cta.variant === 'texto';
     ctx.save();
-    if (outline) {
+    if (texto) {
+      // Bloco final de texto (família sem botão): sem fundo nem borda
+    } else if (outline) {
       ctx.strokeStyle = card.cta.borderColor || card.cta.bgColor;
       ctx.lineWidth = 1.5 * SC;
       roundedRect(ctx, btnX + 0.75 * SC, btnY + 0.75 * SC, btnW - 1.5 * SC, btnH - 1.5 * SC, btnR);
@@ -13073,10 +13137,10 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
     // Texto com a palavra-chave destacada, centralizado como na prévia (flex + line-height 1)
     const ctaStyle = { weight: '700', italic: false, color: card.cta.textColor, family: "'Poppins', sans-serif",
                        emph: { mode: 'color', color: card.cta.emphasisColor || card.cta.textColor } };
-    const segs = parseSegments(card.cta.text, ctaStyle);
+    const segs = parseSegments(card.cta.text + (texto ? ' →' : ''), ctaStyle);
     const w = measureSegments(ctx, segs, ctaFS);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    drawSegments(ctx, segs, EXW / 2 - w / 2, btnY + (btnH - ctaFS) / 2 + baselineIn(ctaStyle, ctaFS, 1.0), ctaFS);
+    drawSegments(ctx, segs, texto ? btnX : EXW / 2 - w / 2, btnY + (btnH - ctaFS) / 2 + baselineIn(ctaStyle, ctaFS, 1.0), ctaFS);
     ctx.restore();
   }
 
