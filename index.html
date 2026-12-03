@@ -991,6 +991,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .hl-text { flex: 1; }
 .hl-line1 { font-size: 0.88rem; font-weight: 700; line-height: 1.4; color: var(--ink); }
 .hl-line2 { font-size: 0.8rem; color: var(--muted); line-height: 1.4; margin-top: 3px; }
+.hl-alerta { font-size: 0.66rem; color: #9a5b00; background: rgba(255,170,0,0.12); border-radius: 4px; padding: 3px 7px; margin-top: 6px; display: inline-block; line-height: 1.4; }
 .hl-nature { font-family: 'Poppins', sans-serif; font-weight: 300; font-size: 0.55rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent2); margin-top: 5px; }
 
 /* ── ESPINHA DORSAL ── */
@@ -5346,7 +5347,9 @@ Fricção: ${t.friccao_central}
 Insumo (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 800)}"
 
 REGRAS: 2 linhas. Linha 1: termina "?" ou ":". Linha 2: termina "." ou "!". Naturezas em ordem: reenquadramento, conflito oculto, implicação sistêmica, contradição, ameaça/oportunidade, nomeação, diagnóstico cultural, inversão, ambição de mercado, mecanismo social.
-CASO CONCRETO: se o insumo traz uma notícia ou um caso com nome (marca, empresa, pessoa, evento), TODAS as headlines citam o caso pelo nome na linha 1 ou na linha 2 (ex.: "A Caixa pagou R$ 3,5 milhões por um logo?"). O tema geral entra através do caso.${_regrasMarca()}
+CASO CONCRETO: se o insumo traz uma notícia ou um caso com nome (marca, empresa, pessoa, evento), TODAS as headlines citam o caso pelo nome na linha 1 ou na linha 2 (ex.: "A Caixa pagou R$ 3,5 milhões por um logo?"). O tema geral entra através do caso.
+VERDADE: só afirme como fato o que está no insumo ou nos FATOS CONFIRMADOS abaixo (o que aconteceu, números, prazos, resultado, reação do público). O que não estiver lá vira pergunta ("O atendimento mudou junto com o logo?") ou leitura assumida como opinião ("Logo novo sem mudança real é só maquiagem."), nunca fato. Proibido inventar reação ("virou meme", "gerou revolta"), prazo ("em 48 horas"), número ou desfecho ("o rebranding falhou").
+FATOS CONFIRMADOS: ${[...(t.evidencias || []), ...((S.sources || []).map(f => f.titulo).filter(Boolean))].slice(0, 10).map(x => String(x).replace(/\s+/g, ' ').slice(0, 220)).join(' | ') || 'só o insumo'}${_regrasMarca()}
 
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 {"angulo_selecionado":"1 frase","headlines":[{"num":1,"natureza":"reenquadramento","l1":"","l2":""}]}`;
@@ -5354,9 +5357,19 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
     const data = extractJSON(await callClaude(prompt, 1200));
     await finishStepLoading();
     S.headlines = data.headlines; S.headlineAngle = data.angulo_selecionado;
+    _marcarHeadlinesSemFonte();
     S.selectedHeadline = null; _markGen('headlines'); S.step = 2; initSidebar(); renderHeadlines(); autoSave();
   } catch(e) { stopStepLoading(); showError(e.message, handlePrimary); }
   document.getElementById('primary-btn').disabled = false;
+}
+
+// Número na headline que não aparece no insumo nem na pesquisa: a headline ganha um aviso (não some)
+function _marcarHeadlinesSemFonte() {
+  const corpus = _corpusRevisao();
+  (S.headlines || []).forEach(h => {
+    const nums = _numerosSemProva(`${h.l1 || ''} ${h.l2 || ''}`, corpus);
+    h.alerta = nums.length ? `${nums.join(', ')}: número que não aparece nas fontes pesquisadas. Confira antes de usar.` : '';
+  });
 }
 
 function renderHeadlines() {
@@ -5367,6 +5380,7 @@ function renderHeadlines() {
         <div class="hl-line1">${h.l1}</div>
         <div class="hl-line2">${h.l2}</div>
         <div class="hl-nature">${h.natureza}</div>
+        ${h.alerta ? `<div class="hl-alerta">⚠ ${_escHtml(h.alerta)}</div>` : ''}
       </div>
     </div>`).join('');
   document.getElementById('canvas').innerHTML = `
