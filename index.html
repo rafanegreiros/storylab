@@ -24,6 +24,9 @@
   --ink2: #a0a0b0;
   --accent: #0071e3;
   --accent2: #1a6ed4;
+  /* Rosa de destaque do Storycards: só em pontos de atenção (Em alta agora) */
+  --pink: #ff4fa3;
+  --pink-btn: #e0107a;
   --muted: #606070;
   --success: #2d7a4f;
   --card-w: 320px;
@@ -37,6 +40,7 @@
   --brand-font-body: 'Syne', sans-serif;
 }
 
+[data-theme="light"] { --pink: #d40f74; }
 [data-theme="light"] {
   --bg: #f5f5f7;
   --header-bg: #ffffff;
@@ -765,8 +769,8 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .trends-box { width: 100%; max-width: 980px; margin: 0 auto; text-align: left; }
 .trends-ir-ideia { display: none; margin-top: 8px; font-size: 0.8rem; font-weight: 600; color: var(--accent); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .trends-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-.trends-kicker { display: flex; align-items: center; gap: 8px; font-size: 0.68rem; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--accent); }
-.trends-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 3px rgba(255,59,48,0.18); }
+.trends-kicker { display: flex; align-items: center; gap: 8px; font-size: 0.68rem; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--pink); }
+.trends-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pink-btn); box-shadow: 0 0 0 3px rgba(224,16,122,0.2); }
 .trends-title { font-family: 'Poppins', sans-serif; font-size: 1.35rem; font-weight: 700; color: var(--ink); margin-top: 4px; }
 .trends-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 .trends-tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
@@ -798,7 +802,8 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .trend-resumo { font-size: 0.78rem; color: var(--ink2); line-height: 1.55; }
 .trend-ponte { font-size: 0.74rem; color: var(--ink2); line-height: 1.5; padding-left: 10px; border-left: 2px solid var(--accent); }
 .trend-gancho { font-size: 0.85rem; font-weight: 600; color: var(--ink); line-height: 1.45; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-.trend-card .trends-btn { align-self: flex-start; margin-top: auto; }
+.trend-card .trends-btn { align-self: flex-start; margin-top: auto; background: var(--pink-btn); }
+.trend-card .trends-btn:hover { background: #c00b68; }
 .trends-terr-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
 .trends-terr-box > div { flex: 1; min-width: 0; }
 .trends-terr-box > .trends-btn { flex-shrink: 0; }
