@@ -1613,6 +1613,14 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .an-item .an-label { font-size: 0.58rem; color: var(--muted); margin-bottom: 3px; font-family: 'Poppins', sans-serif; font-weight: 300; letter-spacing: 1.5px; text-transform: uppercase; }
 .an-item .an-val { font-size: 0.82rem; font-weight: 600; line-height: 1.4; }
 
+/* Desktop: o topo (logo, faixa e trilha) fica sempre à vista; quem rola é a área central.
+   A faixa de miniaturas do Roteiro quebra em linhas em vez de esconder os últimos cards. */
+@media (min-width: 861px) {
+  .app { height: calc(100vh - var(--topo-h, 131px)); }
+  .app > .canvas { height: 100%; align-self: stretch; box-sizing: border-box; }
+  .rt-strip { flex-wrap: wrap; overflow-x: visible; }
+}
+
 /* ── RESPONSIVE ── */
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; }
@@ -5435,7 +5443,7 @@ Cada campo com 2 a 4 frases, específicas: use nomes, datas e números presentes
 - hook: a cena ou tensão concreta que abre a história (se o insumo traz um caso com nome, o hook é o caso)
 - mecanismo: por que isso acontece (a explicação causal)
 - aplicacao: a consequência ampla e real; por que isso importa para quem lê
-- direcao: o ARCO do carrossel em 4 a 6 movimentos, em que ordem a história será contada, do gancho à conclusão
+- direcao: o ARCO do carrossel em 4 a 6 movimentos, em que ordem a história será contada, do gancho à conclusão. Um movimento por linha (separe com \n), cada um começando com um rótulo curto em PORTUGUÊS seguido de dois-pontos (ex.: "Abertura: ...", "Tensão: ...", "Virada: ...", "Prova: ...", "Aplicação: ...", "Fechamento: ..."). Nada de rótulos em inglês (hook, twist, payoff, CTA).
 
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 {"hook":"","mecanismo":"","aplicacao":"","direcao":""}`;
@@ -5616,6 +5624,27 @@ function _syncProofSources() {
   if (S.espinha) S.espinha.prova = _provasList().map(p => p.dado);
 }
 
+// Direção da Espinha em movimentos, um por linha, com o rótulo em português e em destaque
+// (espinhas antigas vinham num parágrafo só, com "HOOK", "TENSÃO"... no meio do texto)
+const _ROTULOS_EN = { HOOK: 'Abertura', GANCHO: 'Abertura', TWIST: 'Virada', VIRADA: 'Virada', PAYOFF: 'Fechamento', CTA: 'Chamada', CLOSE: 'Fechamento', SETUP: 'Contexto', TENSION: 'Tensão', 'TENSÃO': 'Tensão', PROOF: 'Prova', PROVA: 'Prova', 'APLICAÇÃO': 'Aplicação', 'CONCLUSÃO': 'Conclusão', FECHAMENTO: 'Fechamento', ABERTURA: 'Abertura', CONTEXTO: 'Contexto', 'MECANISMO': 'Mecanismo' };
+function _direcaoHtml(txt) {
+  let t = String(txt || '').trim();
+  if (!t) return '';
+  // Quebra antes de cada rótulo ("HOOK:", "1.", "2)", "→") quando veio tudo numa linha
+  if (!/\n/.test(t)) t = t.replace(/\s*(?:→|➜)\s*/g, '\n').replace(/\s+(?=(?:\d+[.)]\s)|(?:[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,}\s*[:—–-]))/g, '\n');
+  const linhas = t.split(/\n+/).map(l => l.trim()).filter(Boolean);
+  return linhas.map(l => {
+    l = l.replace(/^\d+[.)]\s*/, '');
+    const m = l.match(/^([A-Za-zÀ-ÿ]{3,}(?:\s[A-Za-zÀ-ÿ]+)?)\s*[:—–-]\s*(.*)$/);
+    if (m) {
+      const k = m[1].toUpperCase();
+      const rot = _ROTULOS_EN[k] || (m[1][0].toUpperCase() + m[1].slice(1).toLowerCase());
+      return `<div style="margin-bottom:6px"><strong>${_escHtml(rot)}:</strong> ${_escHtml(m[2])}</div>`;
+    }
+    return `<div style="margin-bottom:6px">${_escHtml(l)}</div>`;
+  }).join('');
+}
+
 function renderEspinha() {
   const e = S.espinha; const h = S.selectedHeadline;
   const tdStyle = "font-family:'Poppins',sans-serif;font-weight:700;font-size:0.6rem;letter-spacing:1.5px;text-transform:uppercase";
@@ -5653,7 +5682,7 @@ function renderEspinha() {
         <tr><td style="${tdStyle}">Mecanismo</td><td>${e.mecanismo}</td></tr>
         <tr><td style="${tdStyle}">Prova</td><td>${provasHtml}</td></tr>
         <tr><td style="${tdStyle}">Aplicação</td><td>${e.aplicacao}</td></tr>
-        <tr><td style="${tdStyle}">Direção</td><td>${e.direcao}</td></tr>
+        <tr><td style="${tdStyle}">Direção</td><td>${_direcaoHtml(e.direcao)}</td></tr>
       </table>
     </div>${srcHtml}`;
 }
@@ -15494,6 +15523,15 @@ function bcNavigate(idx) {
 }
 // Trocar de etapa pela trilha ou pelo "voltar" também conta: a aba lembra na hora e a conta salva em seguida,
 // para o "Continuar de onde parou" reabrir onde a pessoa estava (antes reabria na última etapa gerada)
+// Altura real do topo (logo + faixa + trilha), para a área central caber na tela sem a página rolar
+function _medirTopo() {
+  const h = ['header', '#tagline-strip', '#step-breadcrumb'].reduce((t, q) => t + (document.querySelector(q)?.offsetHeight || 0), 0);
+  if (h) document.documentElement.style.setProperty('--topo-h', h + 'px');
+}
+window.addEventListener('resize', _medirTopo);
+window.addEventListener('load', _medirTopo);
+setTimeout(_medirTopo, 0);
+
 function _salvarEtapa() { _rememberSession(); autoSave(); }
 
 // ── IMAGE DRAG & DROP (full mode + box mode) ──
