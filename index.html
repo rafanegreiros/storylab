@@ -4934,8 +4934,11 @@ async function handlePrimary() {
     _scrollToCanvasMobile();
   } else if (S.step === 3.5) {
     if (!S.selectedTemplate) { alert('Escolha um template para continuar.'); return; }
+    // Já existe um carrossel com fotos ou edições: pergunta antes de montar de novo (antes, tudo sumia sem aviso)
+    const escolha = await _confirmRefazerCarrossel();
+    if (!escolha) { if (S.cards?.length) { S.step = 4; initSidebar(); renderFinal(); } return; }   // cancelou: volta ao carrossel atual, intacto
     await sleep(1500);
-    await runRender();
+    await runRender({ fotos: escolha === 'manter' ? _fotosDosCards() : null });
   } else if (S.step === 4) { resetAll(); }
 }
 
@@ -7286,8 +7289,40 @@ function defaultCardState(idx, titulo, corpo) {
   };
 }
 
+// Fotos dos cards atuais, pela ordem (card 1 → card 1 do novo carrossel)
+function _fotosDosCards() {
+  return (S.cards || []).map(c => c.bg?.imageSrc ? {
+    imageSrc: c.bg.imageSrc, imageMime: c.bg.imageMime, imgNaturalW: c.bg.imgNaturalW, imgNaturalH: c.bg.imgNaturalH, photoLum: c.bg.photoLum,
+  } : null);
+}
+// Montar de novo um carrossel que já tem trabalho: janela do app com Manter fotos / Começar do zero / Cancelar.
+// Sem fotos nem edições, segue direto. Resolve 'manter' | 'zero' | null (cancelou).
+function _confirmRefazerCarrossel() {
+  const cards = S.cards || [];
+  const fotos = cards.filter(c => c.bg?.imageSrc || c.bg?.videoSrc).length;
+  const editado = _undoStack.length > 1;
+  if (!cards.length || (!fotos && !editado)) return Promise.resolve('zero');
+  return new Promise(resolve => {
+    document.getElementById('refazer-modal')?.remove();
+    const m = document.createElement('div');
+    m.id = 'refazer-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+    const temVideo = cards.some(c => c.bg?.videoSrc);
+    m.innerHTML = `<div style="background:var(--bg);color:var(--ink);border:1px solid var(--border);border-radius:14px;padding:22px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px;text-align:center;">
+      <div style="font-family:'Poppins',sans-serif;font-weight:700;font-size:1rem;">Montar o carrossel de novo?</div>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.5;">O carrossel atual tem ${fotos ? `${fotos} foto${fotos > 1 ? 's' : ''}${editado ? ' e edições' : ''}` : 'edições'}. Ao montar de novo, os textos voltam ao do roteiro e o visual segue o template escolhido.${fotos ? ` Você pode manter as fotos: cada uma volta para o card na mesma ordem.${temVideo ? ' Vídeos precisam ser colocados de novo.' : ''}` : ''}</div>
+      ${fotos ? '<button class="primary-btn" data-r="manter">Manter as fotos e montar</button>' : ''}
+      <button class="${fotos ? 'secondary-btn' : 'primary-btn'}" data-r="zero">Começar do zero</button>
+      <button data-r="cancel" style="background:none;border:none;color:var(--muted);font-size:0.78rem;cursor:pointer;padding:4px;">Cancelar e continuar no carrossel atual</button>
+    </div>`;
+    const done = r => { m.remove(); resolve(r === 'cancel' ? null : r); };
+    m.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) done(b.dataset.r); else if (e.target === m) done('cancel'); });
+    document.body.appendChild(m);
+  });
+}
+
 // ── ETAPA 5 — RENDER ──
-async function runRender() {
+async function runRender(opts = {}) {
   document.getElementById('primary-btn').disabled = true;
   startStepLoading({ etapa: 1, total: 1, label: 'Montando o carrossel', modo: 'carrossel', estSeg: 3 });
 
@@ -7349,8 +7384,10 @@ async function runRender() {
     const tplV2 = S.selectedTemplate ? getTemplates().find(tp => tp.id === S.selectedTemplate && tp.v2) : null;
     if (tplV2) {
       await _preloadTemplateFonts(tplV2, getBrand());
-      S.cards = _buildCardsV2(pag.cards.map(c => ({ role: c.role, bi: c.bi, title: c.title, titleLong: c.titleLong, body: c.body, ctaText: c.ctaText, provas: c.provas })), tplV2, getBrand());
+      const fotos = opts.fotos || [];
+      S.cards = _buildCardsV2(pag.cards.map((c, i) => ({ role: c.role, bi: c.bi, title: c.title, titleLong: c.titleLong, body: c.body, ctaText: c.ctaText, provas: c.provas, ...(fotos[i] || {}) })), tplV2, getBrand());
       localStorage.setItem('storylab_active_template', S.selectedTemplate);
+      if (fotos.some(Boolean)) { try { saveImagesToStorage(activeSessionId || 'current')?.catch?.(() => {}); } catch (e) {} }
     }
     // Apply selected template immediately after generation (templates salvos no formato antigo)
     else if (S.selectedTemplate) {
