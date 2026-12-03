@@ -4883,6 +4883,7 @@ function buildSourcesHtmlFromList(sourcesList) {
       <div class="source-main">
         <span class="source-veiculo">${s.veiculo||''}</span>
         ${s.titulo ? `<span class="source-title">${s.titulo}</span>` : ''}
+        ${s.data ? ` · ${_escHtml(String(s.data))}` : (s.url ? ' ' + `<span title="A fonte não informa a data: confira antes de usar" style="font-size:0.7rem;color:#9a5b00">· sem data</span>` : '')}
         ${s.url ? ` · <a href="${s.url}" target="_blank" style="color:var(--accent)">↗ Abrir</a>` : '<span style="font-size:0.7rem;color:var(--muted);opacity:0.6">· sem URL</span>'}
       </div>
       ${s.relevancia ? `<div class="source-rel">${s.relevancia}${s.autor ? ' · ' + s.autor : ''}</div>` : ''}
@@ -4903,7 +4904,7 @@ function buildSourcesHtml() {
           ${s.veiculo ? `<strong>${s.veiculo}</strong>` : ''}
           ${s.titulo ? ` · ${s.titulo}` : ''}
           ${s.autor ? ` · ${s.autor}` : ''}
-          ${s.data ? ` · ${s.data}` : ''}
+          ${s.data ? ` · ${_escHtml(String(s.data))}` : (s.url ? ' ' + `<span title="A fonte não informa a data: confira antes de usar" style="font-size:0.7rem;color:#9a5b00">· sem data</span>` : '')}
           ${s.url ? ` · <a href="${s.url}" target="_blank" style="color:var(--accent)">↗ Abrir</a>` : '<span style="font-size:0.7rem;color:var(--muted);opacity:0.6">· sem URL</span>'}
         </div>
       </div>
@@ -5047,6 +5048,7 @@ Funil: ${funilCtx} | Tom: ${S.tom}
 
 REGRAS CRÍTICAS para o campo "fontes":
 - NUNCA invente ou suponha URLs — use APENAS URLs retornadas pela web_search
+- Informe a data de publicação de cada fonte ("data": mês/ano). Prefira fontes dos últimos 3 anos; estudo antigo só se for referência clássica, e então o ano aparece no texto. Blog que comenta um estudo não substitui o estudo: cite o original
 - Se não encontrou uma fonte real, deixe o array com menos itens (melhor ter 2 reais do que 4 inventadas)
 - O campo "url" deve ser a URL exata encontrada na busca, não uma URL construída
 - NÃO use blog de agência, estúdio, consultoria ou empresa que vende serviço (ex.: páginas "/blog/" de agências de branding): é opinião comercial, não fonte. "relevancia": "Alta" só para fonte primária (estudo, órgão, a própria empresa do caso) ou veículo de referência com redação própria; o resto é "Média".
@@ -5059,7 +5061,7 @@ REGRAS CRÍTICAS para "evidencias":
 - Formato: "Descrição do argumento ou dado real encontrado (Fonte: Nome do Veículo)"
 
 Retorne APENAS este JSON válido (sem markdown):
-{"transformacao":"o que mudou/está em jogo","friccao_central":"tensão real","angulo_narrativo":"leitura mais forte","evidencias":["argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)"],"funil_detectado":"topo|meio|fundo","tema_central":"até 10 palavras","fontes":[{"titulo":"título real da página","veiculo":"nome do site","url":"url_exata_da_busca","relevancia":"Alta|Média"}]}`;
+{"transformacao":"o que mudou/está em jogo","friccao_central":"tensão real","angulo_narrativo":"leitura mais forte","evidencias":["argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)"],"funil_detectado":"topo|meio|fundo","tema_central":"até 10 palavras","fontes":[{"titulo":"título real da página","veiculo":"nome do site","url":"url_exata_da_busca","data":"mês/ano da publicação","relevancia":"Alta|Média"}]}`;
     try {
       const res = await callClaudeWithSearch(prompt, 1500, 4, SEARCH_TRIAGEM);
       await finishStepLoading();
@@ -5116,10 +5118,11 @@ REGRAS CRÍTICAS:
 - Busque dados reais sobre: "${analise.tema_central}"
 - NUNCA invente percentuais ou estatísticas — use APENAS dados encontrados via web_search
 - Se não encontrar dado numérico verificável, descreva o argumento qualitativo com a fonte
-- Só inclua fontes com URLs reais retornadas pela busca${_fontesConfiancaPrompt()}
+- Só inclua fontes com URLs reais retornadas pela busca
+- Informe a data de publicação de cada fonte ("data": mês/ano); prefira dos últimos 3 anos e cite o estudo original, não o blog que o comenta${_fontesConfiancaPrompt()}
 
 Retorne APENAS este JSON (sem markdown):
-{"evidencias_externas":["dado ou argumento real (Fonte: Nome do Veículo)","dado ou argumento real (Fonte: Nome do Veículo)"],"fontes":[{"titulo":"título real","veiculo":"nome","url":"url_exata_da_busca","relevancia":"Alta|Média"}]}`;
+{"evidencias_externas":["dado ou argumento real (Fonte: Nome do Veículo)","dado ou argumento real (Fonte: Nome do Veículo)"],"fontes":[{"titulo":"título real","veiculo":"nome","url":"url_exata_da_busca","data":"mês/ano da publicação","relevancia":"Alta|Média"}]}`;
 
       try {
         const validacao = extractJSON(await callClaudeWithSearch(promptValidar, 1200, 4, SEARCH_TRIAGEM));
@@ -5620,7 +5623,7 @@ function _provasList() {
 // Fontes das provas entram na lista geral (com o título original)
 function _syncProofSources() {
   S.espinhaSources = _provasList().filter(p => p.fonte_url)
-    .map(p => ({ titulo: p.fonte_titulo || p.manchete_pt, veiculo: p.fonte_veiculo, url: p.fonte_url, relevancia: 'Alta' }));
+    .map(p => ({ titulo: p.fonte_titulo || p.manchete_pt, veiculo: p.fonte_veiculo, url: p.fonte_url, data: p.fonte_data || '', relevancia: 'Alta' }));
   if (S.espinha) S.espinha.prova = _provasList().map(p => p.dado);
 }
 
@@ -6285,7 +6288,7 @@ function _roteiroProvasHtml(ed) {
       ${p.editado ? `<div class="rt-warn">Dado alterado: confira se continua batendo com a fonte.</div>` : ''}
       <div class="rt-prova-meta">
         ${ed(`pv.${p.id}.origem`, p.origem || '', "display:inline-block;min-width:40px")}
-        ${p.fonte_data ? `<span>· ${_escHtml(p.fonte_data)}</span>` : ''}
+        ${p.fonte_data ? `<span>· ${_escHtml(p.fonte_data)}</span>` : (p.fonte_url ? `<span title="A fonte não informa a data: confira antes de usar" style="font-size:0.7rem;color:#9a5b00">· sem data</span>` : '')}
         ${p.fonte_url ? `<a href="${_escHtml(p.fonte_url)}" target="_blank" rel="noopener" title="${_escHtml(p.fonte_titulo || '')}">↗ Ver fonte${p.idioma && !/^pt/i.test(p.idioma) ? ` (${_escHtml(p.idioma)})` : ''}</a>` : ''}
       </div>
     </div>`).join('');
