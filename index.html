@@ -5603,9 +5603,12 @@ function _initProvaUsos(lista) {
   return lista;
 }
 const PROVA_USOS = [['card', 'Card de prova', 'Vira o box com manchete e dado'], ['texto', 'Só no texto', 'O dado entra na narrativa, sem box'], ['fora', 'Não usar', 'Fica de fora do carrossel']];
+// Leitor de tela: o grupo diz de qual prova é, cada botão diz a opção + o que ela faz, e qual está escolhida (aria-pressed)
 function _provaUsoChips(p, rerender) {
-  return `<div class="pv-usos">${PROVA_USOS.map(([k, l, d]) =>
-    `<button class="${(p.uso || 'texto') === k ? 'on ' + k : ''}" title="${d}" onclick="setProvaUso('${p.id}','${k}','${rerender}')">${l}</button>`).join('')}</div>`;
+  return `<div class="pv-usos" role="group" aria-label="Uso da prova ${p.id}">${PROVA_USOS.map(([k, l, d]) => {
+    const on = (p.uso || 'texto') === k;
+    return `<button type="button" class="${on ? 'on ' + k : ''}" title="${d}" aria-label="${l}: ${d}" aria-pressed="${on}" onclick="setProvaUso('${p.id}','${k}','${rerender}')">${l}</button>`;
+  }).join('')}</div>`;
 }
 function setProvaUso(id, uso, rerender) {
   const p = _provasList().find(x => x.id === id);
@@ -6226,10 +6229,10 @@ function renderRoteiro() {
       <div class="rt-blk-head">
         ${_roteiroTag('virada', 'Bloco ' + (bi + 1))}
         <div class="rt-acts">
-          <button onclick="moverBloco(${bi},-1)" title="Subir" ${bi === 0 ? 'disabled' : ''}>↑</button>
-          <button onclick="moverBloco(${bi},1)" title="Descer" ${bi === r.blocos.length - 1 ? 'disabled' : ''}>↓</button>
-          <button onclick="aprofundarBloco(${bi})" title="Reescrever este bloco com mais profundidade">Aprofundar</button>
-          <button onclick="removerBloco(${bi})" title="Remover bloco" ${r.blocos.length <= 1 ? 'disabled' : ''}>✕</button>
+          <button onclick="moverBloco(${bi},-1)" title="Subir" aria-label="Subir o bloco ${bi + 1}" ${bi === 0 ? 'disabled' : ''}>↑</button>
+          <button onclick="moverBloco(${bi},1)" title="Descer" aria-label="Descer o bloco ${bi + 1}" ${bi === r.blocos.length - 1 ? 'disabled' : ''}>↓</button>
+          <button onclick="aprofundarBloco(${bi})" title="Reescrever este bloco com mais profundidade" aria-label="Aprofundar o bloco ${bi + 1}">Aprofundar</button>
+          <button onclick="removerBloco(${bi})" title="Remover bloco" aria-label="Remover o bloco ${bi + 1}" ${r.blocos.length <= 1 ? 'disabled' : ''}>✕</button>
         </div>
       </div>
       ${ed(`b.${bi}.virada`, b.virada, "font-family:'Poppins',sans-serif;font-weight:700;font-size:0.95rem;color:var(--ink);margin:8px 0 2px")}
@@ -6278,8 +6281,8 @@ function _roteiroProvasHtml(ed) {
         <span class="rt-tag" style="background:var(--surface2);color:var(--ink2)">Prova ${p.id}</span>
         <span style="font-size:0.66rem;color:var(--muted)">${usos[p.id] ? `usada no bloco ${usos[p.id]}` : 'sem parágrafo ligado'}</span>
         <div class="rt-acts">
-          <button onclick="buscarOutraProva('${p.id}')" title="Pesquisar uma prova diferente para este ponto">Buscar outra</button>
-          <button onclick="removerProva('${p.id}')" title="Remover prova">✕</button>
+          <button onclick="buscarOutraProva('${p.id}')" title="Pesquisar uma prova diferente para este ponto" aria-label="Buscar outra prova no lugar da prova ${p.id}">Buscar outra</button>
+          <button onclick="removerProva('${p.id}')" title="Remover prova" aria-label="Remover a prova ${p.id}">✕</button>
         </div>
       </div>
       <div style="margin-top:8px">${_provaUsoChips(p, 'roteiro')}</div>
