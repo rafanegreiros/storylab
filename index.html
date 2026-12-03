@@ -4945,8 +4945,8 @@ async function handlePrimary() {
 function handleSecondary() {
   if (S.step === 2) { runHeadlines(); return; }
   if (S.step === 3.2) { runRoteiro(); return; }
-  if (S.step === 3.5) { S.step = S.roteiro ? 3.2 : 3; initSidebar(); S.roteiro ? renderRoteiro() : renderEspinha(); return; }
-  if (S.step > 0) { S.step--; initSidebar(); renderStepCanvas(); }
+  if (S.step === 3.5) { S.step = S.roteiro ? 3.2 : 3; initSidebar(); S.roteiro ? renderRoteiro() : renderEspinha(); _salvarEtapa(); return; }
+  if (S.step > 0) { S.step--; initSidebar(); renderStepCanvas(); _salvarEtapa(); }
 }
 
 function renderStepCanvas() {
@@ -14359,7 +14359,11 @@ function _offerResume() {
     <button class="secondary-btn" id="resume-new">Começar um novo</button>
   </div>`;
   document.body.appendChild(m);
-  m.querySelector('#resume-go').onclick = async () => { m.remove(); await loadSession(r.id); };
+  m.querySelector('#resume-go').onclick = async () => {
+    m.remove(); await loadSession(r.id);
+    const tem = { 1: S.triagem, 2: S.headlines?.length, 3: S.espinha, 3.2: S.roteiro, 3.5: S.roteiro, 4: S.cards?.length };
+    if (r.step && r.step !== S.step && tem[r.step]) { S.step = r.step; renderStep(r.step); }
+  };
   m.querySelector('#resume-new').onclick = () => { m.remove(); try { sessionStorage.removeItem('sc_resume'); } catch (e) {} };
 }
 // Navegadores que permitem (Chrome, Android, desktop) pedem confirmação antes de recarregar ou fechar
@@ -15428,7 +15432,11 @@ function bcNavigate(idx) {
   S.step = targetStep;
   initSidebar();
   renderStepCanvas();
+  _salvarEtapa();
 }
+// Trocar de etapa pela trilha ou pelo "voltar" também conta: a aba lembra na hora e a conta salva em seguida,
+// para o "Continuar de onde parou" reabrir onde a pessoa estava (antes reabria na última etapa gerada)
+function _salvarEtapa() { _rememberSession(); autoSave(); }
 
 // ── IMAGE DRAG & DROP (full mode + box mode) ──
 // Drag to reposition image inside the card preview
