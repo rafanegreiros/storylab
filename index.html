@@ -11831,6 +11831,15 @@ function _hashtag(h) {
   if (!w.length) return '';
   return '#' + (w.length > 1 ? w.map(x => x[0].toUpperCase() + x.slice(1)).join('') : w[0]);
 }
+// Rede de segurança do primeiro comentário: tira frases com vivência pessoal inventada ("já vi", "um cliente meu"...)
+// e hashtags que tenham escapado. Se não sobrar nada, fica uma pergunta neutra sobre o tema.
+const _VIVENCIA_1P = /\b(j[áa]\s+(vi|atendi|trabalhei|presenciei|acompanhei|passei|ajudei|perdi|ganhei|fiz)|na\s+minha\s+(experi[êe]ncia|carreira|ag[êe]ncia|vida)|um[a]?\s+client[ea]\s+(meu|minha)|meus?\s+clientes|eu\s+(vi|atendi|trabalhei|presenciei|acompanhei|ajudei)|aconteceu\s+comigo|vivi\s+isso)\b/i;
+function _limparComentario(txt, tema) {
+  const frases = String(txt || '').replace(/(^|\s)#[\p{L}\p{N}_]+/gu, ' ').split(/(?<=[.!?])\s+/).map(f => f.trim()).filter(Boolean);
+  const ok = frases.filter(f => !_VIVENCIA_1P.test(f)).join(' ').replace(/\s{2,}/g, ' ').trim();
+  return ok || (tema ? `E você, o que acha de ${tema.charAt(0).toLowerCase() + tema.slice(1)}?` : '');
+}
+
 // CTA que está no card final (pode ter sido editado); senão o do roteiro
 function _ctaDoCarrossel() {
   const c = [...(S.cards || [])].reverse().find(c => c.cta?.visible && c.cta.text);
@@ -11877,7 +11886,7 @@ JSON sem markdown:
     const tags = [...new Set((data.hashtags || []).map(_hashtag).filter(Boolean))].slice(0, 3).join(' ');
     const desc = [corpo, cta, tags].filter(Boolean).join('\n\n');
     S.postDescricao = _montarDescricao(desc, S.roteiro?.credito);
-    S.postComentario = data.primeiro_comentario || '';
+    S.postComentario = _limparComentario(data.primeiro_comentario || '', t.tema_central || '');
     if (descEl) descEl.textContent = S.postDescricao;
     if (commEl) commEl.textContent = S.postComentario;
     autoSave();
