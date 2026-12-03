@@ -2183,7 +2183,7 @@ body.mob-ed-open { overflow:hidden; }
 .me-tools button { background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); font-family:'Poppins',sans-serif; font-size:0.64rem; padding:4px 8px; cursor:pointer; }
 .me-tools button.on { color:var(--accent); }
 .me-tools svg { width:22px; height:22px; }
-.me-modal { position:absolute; inset:0; z-index:5; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; }
+.me-modal { position:absolute; inset:0; z-index:60; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; }
 .me-modal-box { background:var(--bg); border-radius:14px; padding:20px; width:min(320px, 86%); display:flex; flex-direction:column; gap:10px; text-align:center; color:var(--ink); font-size:0.85rem; }
 .me-hint { font-size:0.72rem; color:var(--muted); line-height:1.5; }
 #mob-page-bar { position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; gap:8px; padding:10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background:var(--bg); border-top:1px solid var(--border); }
@@ -2274,6 +2274,8 @@ body.mob-ed-open { overflow:hidden; }
   .sidebar-header { padding: 16px 18px 10px; }
   .sidebar-body { padding: 0 18px 16px; }
   .sidebar-footer { padding: 14px 18px 20px; }
+  /* Descrição do post e primeiro comentário: uma embaixo da outra (lado a lado a segunda saía da tela) */
+  body .post-section { grid-template-columns: 1fr; }
   /* Triagem e Espinha: rótulo em cima, texto embaixo (uma coluna só, sem rolagem longa e estreita) */
   body .triagem-table tr { display:block; border-bottom:1px solid var(--border); }
   body .triagem-table td { display:block; width:auto !important; border-bottom:none; padding:12px 16px 0; }
@@ -6134,7 +6136,7 @@ CONFIRA EM CADA CAMPO:
 1. Frase incompleta ou palavra faltando (ex.: "o diagnóstico costuma ser de — não de estética" → falta "posicionamento"). Complete com a palavra que o contexto pede.
 2. Atribuição sem nome ("especialistas apontam", "estudos mostram", "pesquisas indicam", "segundo análise de especialistas"). Se uma prova abaixo sustenta a frase, troque pelo nome da fonte dela; se não, transforme em afirmação direta sem atribuição.
 3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte.
-${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Se o INSUMO traz um caso com nome (marca, empresa, pessoa) e ele não aparece em pelo menos 2 blocos, alerte (não corrija).
+${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Só o caso PRINCIPAL do carrossel (o que está na headline: "${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}") precisa aparecer em pelo menos 2 blocos; se não aparecer, alerte (não corrija). Casos secundários usados como exemplo (outras marcas citadas uma vez) são normais: não alerte sobre eles.
 
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
@@ -6181,6 +6183,12 @@ Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com 
     if (!a.motivo || vistos.has(key)) continue;
     const nums = _numsDe(a.trecho);
     if (nums.length && /n[úu]mero|dado|prova|fonte/i.test(a.motivo) && nums.every(n => baseNums.has(n) || /^(19|20)\d\d$/.test(n))) continue;  // número confirmado na pesquisa (ex.: "11 agências")
+    // "aparece em só um bloco" vale só para o caso da headline (Tropicana, JCPenney... como exemplo não precisam de aviso)
+    if (/(s[óo]|apenas|somente)\s+(em\s+)?(um|1)\s+bloco|em\s+(um|1)\s+bloco/i.test(a.motivo)) {
+      const hl = _plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''} ${S.triagem?.tema_central || ''}`).toLowerCase();
+      const nomes = (_plainText(a.trecho || '').match(/\b[A-ZÀ-Ý][\wÀ-ÿ&.-]{2,}/g) || []).map(n => n.toLowerCase());
+      if (nomes.length && !nomes.some(n => hl.includes(n))) continue;
+    }
     vistos.add(key);
     restantes.push({ id: a.id, onde: campo ? campo.onde : 'Carrossel', tipo: 'ia', trecho: a.trecho || '', motivo: a.motivo });
   }
