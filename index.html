@@ -14362,7 +14362,8 @@ function _offerResume() {
   m.querySelector('#resume-go').onclick = async () => {
     m.remove(); await loadSession(r.id);
     const tem = { 1: S.triagem, 2: S.headlines?.length, 3: S.espinha, 3.2: S.roteiro, 3.5: S.roteiro, 4: S.cards?.length };
-    if (r.step && r.step !== S.step && tem[r.step]) { S.step = r.step; renderStep(r.step); }
+    // espera o carregamento terminar de montar a tela do carrossel (ele seleciona o card logo depois)
+    if (r.step && r.step !== S.step && tem[r.step]) { await new Promise(res => setTimeout(res, 150)); S.step = r.step; renderStep(r.step); }
   };
   m.querySelector('#resume-new').onclick = () => { m.remove(); try { sessionStorage.removeItem('sc_resume'); } catch (e) {} };
 }
