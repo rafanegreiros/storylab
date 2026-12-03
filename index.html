@@ -2270,6 +2270,16 @@ body.mob-ed-open { overflow:hidden; }
   .sidebar-header { padding: 16px 18px 10px; }
   .sidebar-body { padding: 0 18px 16px; }
   .sidebar-footer { padding: 14px 18px 20px; }
+  /* Triagem e Espinha: rótulo em cima, texto embaixo (uma coluna só, sem rolagem longa e estreita) */
+  body .triagem-table tr { display:block; border-bottom:1px solid var(--border); }
+  body .triagem-table td { display:block; width:auto !important; border-bottom:none; padding:12px 16px 0; }
+  body .triagem-table td + td { padding:4px 16px 14px; }
+  body .triagem-header { gap:10px; padding-left:16px; padding-right:16px; }
+  body .triagem-title { flex:1; min-width:0; }
+  body .step-badge { white-space:nowrap; letter-spacing:1px; flex-shrink:0; }
+  /* Botões de uso da prova (Card / Só no texto / Não usar): altura boa para o dedo */
+  body .pv-usos { gap:6px; }
+  body .pv-usos button { min-height:36px; padding:8px 14px; font-size:0.74rem; }
   /* Página do carrossel: tema em cima (tamanho de título, não gigante), botões numa faixa embaixo, ocupando a largura */
   body .render-header { flex-direction: column; gap: 14px; }
   body .render-title { font-size: 1.15rem; line-height: 1.3; }
