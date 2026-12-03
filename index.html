@@ -763,6 +763,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 
 /* ── EM ALTA AGORA (tela de início) ── */
 .trends-box { width: 100%; max-width: 980px; margin: 0 auto; text-align: left; }
+.trends-ir-ideia { display: none; margin-top: 8px; font-size: 0.8rem; font-weight: 600; color: var(--accent); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .trends-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
 .trends-kicker { display: flex; align-items: center; gap: 8px; font-size: 0.68rem; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--accent); }
 .trends-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 3px rgba(255,59,48,0.18); }
@@ -1624,6 +1625,11 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 /* ── RESPONSIVE ── */
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; }
+  /* Celular: no início, "Em alta agora" vem antes do formulário; na triagem, o resultado vem antes do insumo */
+  body.step-0 .app > .canvas, body.step-1 .app > .canvas { order: -1; }
+  body.step-0 .app > .canvas { padding: 18px 16px 8px; }
+  body.step-0 .app > .canvas:not(:has(.trends-box)) { display: none; }
+  .trends-ir-ideia { display: inline-block !important; }
   .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
   header { padding: 14px 20px; }
   .canvas { padding: 24px; }
@@ -4409,6 +4415,14 @@ function getStepMeta(step) {
 
 // ── INIT SIDEBAR ──
 function initSidebar() {
+  document.body.classList.toggle('step-0', S.step === 0);
+  document.body.classList.toggle('step-1', S.step === 1);
+  // Celular: ao mudar de etapa, a tela vai para o resultado (antes caía no fim do formulário ou no meio da lista)
+  if (window._ultimaEtapaUI !== S.step) {
+    const mudou = window._ultimaEtapaUI !== undefined;
+    window._ultimaEtapaUI = S.step;
+    if (mudou && [1, 2, 3, 3.2].includes(S.step)) setTimeout(_scrollToCanvasMobile, 60);
+  }
   const btn = document.getElementById('primary-btn');
   const sec = document.getElementById('secondary-btn');
   document.getElementById('sidebar-title').textContent = getStepMeta(S.step).title;
@@ -5462,9 +5476,21 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
     startStepLoading(soInsumo
       ? { etapa: 2, total: 2, label: 'Separando as provas do seu material', modo: 'estrutura', estSeg: 10 }
       : { etapa: 2, total: 2, label: 'Buscando provas na web', modo: 'busca', estSeg: 28 });
-    const provasData = soInsumo
+    // Provas com resposta fora do formato: tenta de novo uma vez; se falhar, segue sem provas
+    // (antes a espinha inteira travava com "Resposta inválida da IA"; as provas podem ser buscadas no Roteiro)
+    const _pedirProvas = async () => soInsumo
       ? extractJSON(await callClaude(_promptProvasInsumo(t.tema_central, estrutura.mecanismo, 4), 2000))
       : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, estrutura.mecanismo, 4), 2600));
+    let provasData;
+    try { provasData = await _pedirProvas(); }
+    catch (e1) {
+      try { provasData = await _pedirProvas(); }
+      catch (e2) {
+        provasData = { provas: [] };
+        const n = document.getElementById('usage-notice');
+        if (n) { n.textContent = 'Não consegui trazer provas agora. Dá para buscar no Roteiro.'; n.classList.add('show'); setTimeout(() => n.classList.remove('show'), 6000); }
+      }
+    }
     await finishStepLoading();
     const provas = _normProvas((provasData.provas || []).filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo)));
 
@@ -14683,7 +14709,8 @@ function _trPaint() {
   box.innerHTML = `<div class="trends-head">
       <div><div class="trends-kicker"><span class="trends-dot"></span>Em alta agora</div>
       <div class="trends-title">Saia na frente das notícias</div>
-      <div class="trends-sub">${sub}</div></div>
+      <div class="trends-sub">${sub}</div>
+      <button class="trends-ir-ideia" onclick="document.querySelector('.sidebar')?.scrollIntoView({ behavior: 'smooth' })">Prefiro escrever minha ideia ↓</button></div>
       ${tabs}
     </div>${terrBox}${body}${err}`;
 }
