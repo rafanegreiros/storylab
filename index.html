@@ -3184,6 +3184,12 @@ body.mob-ed-open { overflow:hidden; }
             <option value="equilibrado">Equilibrado — alguns cards com a cor principal</option>
             <option value="marcante">Marcante — mais cards coloridos, inclusive capa e fechamento</option>
           </select>
+          <div class="modal-label" style="margin-top:10px">Base dos cards</div>
+          <select id="brand-base-cards" class="modal-input" style="cursor:pointer;padding:8px 10px;font-size:0.78rem;">
+            <option value="alternada">Alternada — claros e escuros se revezam</option>
+            <option value="clara">Clara — fundos claros, final na cor principal</option>
+            <option value="escura">Escura — fundos escuros</option>
+          </select>
           <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.72rem;color:var(--ink2);cursor:pointer;">
             <input type="checkbox" id="brand-titulo-marca" style="cursor:pointer;flex-shrink:0;"> <span>Títulos na cor da marca <span style="color:var(--muted)">(nos cards claros)</span></span>
           </label>
@@ -3966,6 +3972,7 @@ function openBrand() {
   if (document.getElementById('brand-support')) { document.getElementById('brand-support').value = b.support || '#ffb400'; document.getElementById('brand-support-on').checked = !!b.support; }
   if (document.getElementById('brand-type-level')) document.getElementById('brand-type-level').value = b.typeLevel || 'editorial';
   if (document.getElementById('brand-cor-cards')) document.getElementById('brand-cor-cards').value = b.corCards || 'discreto';
+  if (document.getElementById('brand-base-cards')) document.getElementById('brand-base-cards').value = b.baseCards || 'alternada';
   if (document.getElementById('brand-titulo-marca')) document.getElementById('brand-titulo-marca').checked = !!b.tituloMarca;
   document.getElementById('brand-handle').value = b.handle || '';
   document.getElementById('brand-tagline').value = b.tagline || '';
@@ -4280,6 +4287,7 @@ function saveBrand() {
     support:     document.getElementById('brand-support-on')?.checked ? document.getElementById('brand-support').value : '',
     typeLevel:   document.getElementById('brand-type-level')?.value || 'editorial',
     corCards:    document.getElementById('brand-cor-cards')?.value || 'discreto',
+    baseCards:   document.getElementById('brand-base-cards')?.value || 'alternada',
     tituloMarca: !!document.getElementById('brand-titulo-marca')?.checked,
     handle:   document.getElementById('brand-handle').value.trim(),
     tagline:  document.getElementById('brand-tagline').value.trim(),
@@ -4313,6 +4321,7 @@ function saveBrand() {
   const _visualKeys = ['primary','accent','dark','light','cta','fontDisplay','fontBody','fontImpact','support','typeLevel','corCards','tituloMarca'];
   // Campo que ainda não existia na marca salva (undefined) não conta como mudança
   const _visualChanged = _visualKeys.some(k => existing[k] !== undefined && existing[k] !== b[k])
+    || (existing.baseCards || 'alternada') !== (b.baseCards || 'alternada')
     || Object.keys(b.colorRoles || {}).some(k => existing.colorRoles?.[k] !== undefined && existing.colorRoles[k] !== b.colorRoles[k]);
   if (S.step === 4 && S.cards.length && existing.id === b.id) {
     if (_visualChanged && confirm('As cores ou fontes da marca mudaram. Refazer o visual dos cards com a nova identidade?\n\nIsso desfaz as cores ajustadas à mão. Em "Cancelar", os cards ficam como estão.')) _reapplyBrandToCards();
@@ -6736,6 +6745,29 @@ function _evidenceFromProva(pv, prev) {
 // "Cor nos cards" (identidade): discreto = como o template desenhou; equilibrado = 1 a cada 3 cards de texto
 // ganha fundo na cor principal; marcante = 1 a cada 2, mais capa e fechamento sem foto.
 // Mexe no fundo sólido e no painel atrás do box de foto (foto inteira e card de prova ficam como estão).
+// "Base dos cards" (identidade): alternada = como o template desenhou; clara = os fundos escuros neutros
+// viram claros e o fechamento vai para a cor principal (botão na cor de destaque); escura = o contrário.
+// Foto no card inteiro fica como está. Roda antes do "Cor nos cards", que pinta alguns cards por cima.
+function _baseDosCards(card, role, b) {
+  const base = b.baseCards || 'alternada';
+  if (base === 'alternada') return;
+  if ((card.bg.type === 'image' || card.bg.type === 'video') && !card.bg.boxMode) return;
+  const dark = _neutralDark(b), light = _neutralLight(b);
+  const cor = (card.bg.color || '').toLowerCase();
+  if (base === 'escura') { if (cor === light.toLowerCase()) card.bg.color = dark; return; }
+  if (cor !== dark.toLowerCase()) return;
+  const lp = _lum(b.primary);
+  if (role === 'fechamento' && card.bg.type === 'solid' && lp != null && lp <= 0.8 && lp >= 0.02) {
+    card.bg.color = b.primary; card.corMarca = true;
+    // Botão só de borda na cor de destaque some sobre a cor principal: vira botão cheio na cor de destaque
+    if (card.cta && card.cta.variant === 'outline' && _hexRgb(b.accent) && _contrastRatio(_hexRgb(b.accent), _hexRgb(b.primary)) < 3) {
+      card.cta.variant = 'solid'; card.cta.bgColor = b.accent;
+    }
+    return;
+  }
+  card.bg.color = light;
+}
+
 function _corNosCards(card, role, i, n, ehEvidencia, ctx, b) {
   const modo = b.corCards || 'discreto';
   if (modo === 'discreto') return;
@@ -6806,6 +6838,7 @@ function _buildCardsV2(items, tpl, b) {
     base.kicker = { visible: false, text: '', size: 64, weight: 900, fontRole: 'impact', color: null };
     let card = _deepMerge(_deepMerge(base, tpl.common || {}), style || {});
     card = _resolveCardTokens(card, b);
+    _baseDosCards(card, it.role, b);
     _corNosCards(card, it.role, i, items.length, evIdx.includes(i), corCtx, b);
     _applyAutoColors(card, b);
     card.idx = i; card.tipo = it.role; card.bi = it.bi;
