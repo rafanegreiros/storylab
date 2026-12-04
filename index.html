@@ -9797,14 +9797,14 @@ function renderCardSidebar() {
   `);
 
   const HEADER_TEMPLATES = [
-    ['auto',       'Automático',    'Capa: selo do tema · meio: nº do card · final: siga'],
+    ['auto',       'Automático',    'Capa: selo + frase do topo · meio: nº do card · final: siga'],
     ['badge',      'Selo do tema',  'Selo da capa · @handle'],
     ['number',     'Número',        '@handle · 03 / 07'],
     ['editorial3', 'Revista',       'Selo · @handle · nº'],
     ['signature',  'Assinatura',    '@handle · frase · ano'],
-    ['tagline',    'Frase do topo', 'Só a frase do topo (Identidade)'],
+    ['tagline',    'Frase do topo', 'Selo + frase do topo'],
     ['simple',     'Simples',       'Só @handle'],
-    ['free',       'Livre',         'Texto personalizado'],
+    ['free',       'Livre',         'Selo + texto seu, com sugestões do tema'],
   ];
   const FOOTER_TEMPLATES = [
     ['numeric',  'Numérico',   '01 / 12'],
@@ -9861,6 +9861,7 @@ function renderCardSidebar() {
           html += '</div>';
           if (curHeaderTmpl === 'free') {
             html += '<input type="text" value="' + (card.header.freeText||'').replace(/"/g,'&quot;') + '" oninput="S.cards[' + idx + '].header.freeText=this.value;refreshCard(' + idx + ')" placeholder="ex: Episódio 3 · Série Marketing" style="width:100%;padding:6px 10px;font-size:0.78rem;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink);margin-top:2px;"/>';
+            html += '<div id="topo-sug-' + idx + '">' + _topoSugHtml(idx) + '</div>';
             html += '<button onclick="applyHeaderFreeTextToAll(' + idx + ')" style="width:100%;margin-top:4px;padding:6px 10px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);font-size:0.72rem;cursor:pointer;color:var(--muted);text-align:left;">↗ Aplicar este texto a todos os cards</button>';
           }
           html += '<button onclick="applyHeaderTemplateToAll(' + idx + ')" style="width:100%;margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);font-size:0.72rem;cursor:pointer;color:var(--muted);text-align:left;">↗ Aplicar este template a todos os cards</button>';
@@ -11267,6 +11268,45 @@ function toggleSidebarSection(id) {
 }
 function toggleHeader(idx) { S.cards[idx].header.visible = !S.cards[idx].header.visible; refreshCard(idx); renderCardSidebar(); }
 function setHeaderColorMode(idx, mode) { S.cards[idx].header.colorMode = mode; refreshCard(idx); renderCardSidebar(); }
+// Livre: sugestões de texto para o topo ligadas ao tema do carrossel (ao lado do selo da capa)
+function _topoTema() { return S.triagem?.tema_central || S.renderAnalysis?.tema || ''; }
+function _topoSugHtml(idx) {
+  const st = (S._topoSug && S._topoSug.tema === _topoTema()) ? S._topoSug : {};
+  const chip = (t, i) => `<button onclick="_usarTopoSug(${idx},${i})" style="padding:4px 9px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface2);font-size:0.68rem;cursor:pointer;color:var(--ink);text-align:left;">${_escHtml(t)}</button>`;
+  let h = '';
+  if (st.list?.length) h += `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${st.list.map(chip).join('')}</div>`;
+  if (st.erro) h += `<div style="font-size:0.62rem;color:var(--muted);margin-top:4px;">${_escHtml(st.erro)}</div>`;
+  h += `<button onclick="_sugerirTopoLivre(${idx})" ${st.loading ? 'disabled' : ''} style="width:100%;margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px dashed var(--accent);background:transparent;font-size:0.72rem;cursor:pointer;color:var(--accent);text-align:left;">${st.loading ? 'Pensando…' : st.list?.length ? '✦ Outras sugestões do tema' : '✦ Sugerir com o tema do carrossel'}</button>`;
+  return h;
+}
+function _usarTopoSug(idx, i) {
+  const t = S._topoSug?.list?.[i]; if (!t) return;
+  S.cards[idx].header.freeText = t;
+  refreshCard(idx); renderCardSidebar();
+}
+async function _sugerirTopoLivre(idx) {
+  const b = getBrand();
+  const tema = _topoTema();
+  const hl = S.selectedHeadline ? _plainText(`${S.selectedHeadline.l1 || ''} ${S.selectedHeadline.l2 || ''}`) : _plainText(S.cards[0]?.title?.text || '');
+  S._topoSug = { ...(S._topoSug || {}), tema, loading: true, erro: '' };
+  const box = () => document.getElementById('topo-sug-' + idx);
+  if (box()) box().innerHTML = _topoSugHtml(idx);
+  try {
+    const prompt = `Você escreve o texto curtinho do topo de um card de carrossel do Instagram. Ele fica logo depois de um selo colorido${b.seloCapa ? ` escrito "${b.seloCapa}"` : ''} e liga o selo ao assunto deste carrossel.
+Tema do carrossel: ${tema || 'não informado'}
+Manchete: ${hl || 'não informada'}
+${b.fraseTopo ? `Frase padrão da marca no topo: "${b.fraseTopo}"\n` : ''}${b.nicho ? `Nicho da marca: ${b.nicho}\n` : ''}
+Escreva 5 opções diferentes, cada uma com NO MÁXIMO 24 caracteres, em português, sem emoji, sem hashtag, sem aspas, sem repetir o texto do selo. Cite o assunto pelo nome curto (ex.: "Black Friday, explicada", "Por trás da Black Friday", "Black Friday sem filtro"). Varie o jeito: explicação, bastidor, número, pergunta curta.
+Responda só com JSON: {"opcoes":["...","...","...","...","..."]}`;
+    const data = extractJSON(await callClaude(prompt, 300));
+    const list = (data?.opcoes || []).map(x => String(x || '').replace(/^["'“”]+|["'“”]+$/g, '').trim()).filter(x => x && x.length <= 28).slice(0, 5);
+    S._topoSug = { tema, list, loading: false, erro: list.length ? '' : 'Não veio sugestão. Tente de novo.' };
+  } catch (e) {
+    S._topoSug = { ...(S._topoSug || {}), tema, loading: false, erro: 'Não deu para sugerir agora. Tente de novo.' };
+  }
+  if (box()) box().innerHTML = _topoSugHtml(idx);
+}
+
 function setHeaderTemplate(idx, tmpl) {
   if (!S.cards[idx].header) S.cards[idx].header = {};
   S.cards[idx].header.template = tmpl;
@@ -12805,51 +12845,63 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
       if (ft) hItems.push({ text: ft.toUpperCase(), color: hCol, wrap: true });
     }
 
-    const hSlots = _headerSlots(b, tmpl, idx + 1, S.cards.length);
-    if (hSlots && hSlots.length) {
-      // Igual à prévia: linha de 27px, itens centralizados na vertical, um em cada ponta
+    const hSlots = _headerSlots(b, tmpl, idx + 1, S.cards.length, card);
+    if (hSlots) {
+      // Igual à prévia: linha de 27px, itens centralizados na vertical; esquerda (pílula + texto lado a lado), centro e direita
       const cy = 8 * SC + (11 * SC) / 2;
       const usableS = EXW - hPad * 2;
       const colOf = r => r === 'main' ? hCol : r === 'dim' ? dimCol : subCol;
       const acc = b.accent || b.primary || '#0071e3';
-      const fitS = (t, w) => { let x = String(t).toUpperCase(); if (ctx.measureText(x).width <= w) return x; while (x.length > 1 && ctx.measureText(x + '…').width > w) x = x.slice(0, -1); return x + '…'; };
+      const fitS = (t, w) => { let x = String(t).toUpperCase(); if (w <= 0) return ''; if (ctx.measureText(x).width <= w) return x; while (x.length > 1 && ctx.measureText(x + '…').width > w) x = x.slice(0, -1); return x + '…'; };
+      const setTxt = () => { ctx.font = hFont; if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${1 * SC}px`; };
+      const setPill = () => { ctx.font = `700 ${hFS}px ${hFamily}`; if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${0.8 * SC}px`; };
       ctx.textBaseline = 'middle';
-      // Direita primeiro (não encolhe), esquerda ocupa o resto
-      let rightW = 0;
-      if (hSlots.length > 1) {
-        const r = hSlots[1];
-        ctx.font = hFont;
-        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${1 * SC}px`;
-        const rt = fitS(r.text, usableS * 0.5);
+      const gapS = 8 * SC, gapIn = 6 * SC, padP = 6 * SC, ph = 11 * SC;
+      // Direita e centro primeiro (não encolhem), esquerda ocupa o resto
+      let rightW = 0, centerW = 0;
+      if (hSlots.right) {
+        setTxt();
+        const rt = fitS(hSlots.right.text, usableS * (hSlots.center ? 0.3 : 0.5));
         rightW = ctx.measureText(rt).width;
-        ctx.fillStyle = colOf(r.role); ctx.textAlign = 'right';
+        ctx.fillStyle = colOf(hSlots.right.role); ctx.textAlign = 'right';
         ctx.fillText(rt, EXW - hPad, cy);
       }
-      const l = hSlots[0];
-      const leftMax = usableS - rightW - 8 * SC;
-      ctx.textAlign = 'left';
-      if (l.pill) {
-        ctx.font = `700 ${hFS}px ${hFamily}`;
-        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${0.8 * SC}px`;
-        const padP = 6 * SC;
-        const lt = fitS(l.text, Math.min(leftMax, usableS * 0.62) - padP * 2);
-        const pw = ctx.measureText(lt).width + padP * 2, ph = 11 * SC;
-        ctx.fillStyle = acc;
-        roundedRect(ctx, hPad, cy - ph / 2, pw, ph, ph / 2); ctx.fill();
-        ctx.fillStyle = _headerPillText(acc);
-        ctx.fillText(lt, hPad + padP, cy);
-      } else {
-        ctx.font = hFont;
-        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${1 * SC}px`;
-        ctx.fillStyle = colOf(l.role);
-        ctx.fillText(fitS(l.text, leftMax), hPad, cy);
+      if (hSlots.center) {
+        setTxt();
+        const ct = fitS(hSlots.center.text, usableS * 0.34);
+        centerW = ctx.measureText(ct).width;
+        ctx.fillStyle = colOf(hSlots.center.role); ctx.textAlign = 'center';
+        ctx.fillText(ct, EXW / 2, cy);
       }
+      const leftMax = hSlots.center ? (EXW / 2 - centerW / 2 - gapS - hPad) : (usableS - rightW - (rightW ? gapS : 0));
+      let x = hPad;
+      ctx.textAlign = 'left';
+      hSlots.left.forEach((l, k) => {
+        const room = hPad + leftMax - x;
+        if (room <= 0) return;
+        if (l.pill) {
+          setPill();
+          const lt = fitS(l.text, Math.min(room, usableS * 0.62) - padP * 2);
+          const pw = ctx.measureText(lt).width + padP * 2;
+          ctx.fillStyle = acc;
+          roundedRect(ctx, x, cy - ph / 2, pw, ph, ph / 2); ctx.fill();
+          ctx.fillStyle = _headerPillText(acc);
+          ctx.fillText(lt, x + padP, cy);
+          x += pw + gapIn;
+        } else {
+          setTxt();
+          const lt = fitS(l.text, room);
+          ctx.fillStyle = colOf(l.role);
+          ctx.fillText(lt, x, cy);
+          x += ctx.measureText(lt).width + gapIn;
+        }
+      });
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
       ctx.font = hFont; ctx.textBaseline = 'top';
       hItems.length = 0;
     }
 
-    if (tmpl === 'editorial3' || tmpl === 'corners') {
+    if (!hSlots && (tmpl === 'editorial3' || tmpl === 'corners')) {
       const cols = _headerColumns(b, tmpl, idx + 1, S.cards.length);
       // Mesmas proporções da prévia: assinatura 45% · @ 35% · ano 20% (cantos: 50/50), com 8px entre colunas
       const usable = EXW - hPad * 2 - (cols.length - 1) * 8 * SC;
@@ -13778,14 +13830,18 @@ function brandHeaderHtml(isDark, num, total, card) {
   let parts = [];
 
   // Selo do tema / Número / Final (modo Automático): item à esquerda e item à direita
-  const slots = _headerSlots(b, template, num, total);
+  const slots = _headerSlots(b, template, num, total, card);
   if (slots) {
     const colOf = r => r === 'main' ? hCol : r === 'dim' ? dimCol : subCol;
     const acc = b.accent || b.primary || '#0071e3';
-    const cells = slots.map((sl, k) => sl.pill
-      ? `<span style="font-family:${headerFF};font-size:0.4rem;letter-spacing:0.8px;text-transform:uppercase;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%;flex-shrink:1;min-width:0;line-height:11px;height:11px;padding:0 6px;border-radius:6px;background:${acc};color:${_headerPillText(acc)};">${_escHtml(sl.text)}</span>`
-      : `<span style="${baseStyle}color:${colOf(sl.role)};overflow:hidden;text-overflow:ellipsis;min-width:0;flex-shrink:${k ? 0 : 1};line-height:11px;">${_escHtml(sl.text)}</span>`).join('');
-    return `<div style="position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;height:27px;box-sizing:border-box;pointer-events:none;">${cells}</div>`;
+    const item = (sl, grow) => sl.pill
+      ? `<span style="font-family:${headerFF};font-size:0.4rem;letter-spacing:0.8px;text-transform:uppercase;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%;flex-shrink:0;min-width:0;line-height:11px;height:11px;padding:0 6px;border-radius:6px;background:${acc};color:${_headerPillText(acc)};">${_escHtml(sl.text)}</span>`
+      : `<span style="${baseStyle}color:${colOf(sl.role)};overflow:hidden;text-overflow:ellipsis;min-width:0;flex-shrink:${grow ? 1 : 0};line-height:11px;">${_escHtml(sl.text)}</span>`;
+    const box = (inner, st) => `<span style="display:flex;align-items:center;gap:6px;min-width:0;${st}">${inner}</span>`;
+    const left = box(slots.left.map(x => item(x, true)).join(''), 'flex:1 1 0;');
+    const center = slots.center ? box(item(slots.center, false), 'flex:0 1 auto;justify-content:center;') : '';
+    const right = slots.right ? box(item(slots.right, false), `flex:${slots.center ? '1 1 0' : '0 0 auto'};justify-content:flex-end;`) : '';
+    return `<div style="position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 14px;height:27px;box-sizing:border-box;pointer-events:none;">${left}${center}${right}</div>`;
   }
 
   if (template === 'tagline') {
@@ -13871,19 +13927,37 @@ function _headerTmplResolved(card, num, total) {
   const t = _headerTmplLegacy(card?.header?.template || 'signature');
   if (t !== 'auto') return t;
   const isCapa = num === 1 || card?.tipo === 'capa';
-  if (isCapa) return 'badge';
+  if (isCapa) return 'cover';
   if (num === total || card?.tipo === 'fechamento') return 'end';
   return 'number';
 }
 // Itens (esquerda, direita) dos cabeçalhos de duas pontas. role: main | sub | dim; pill = selo na cor de destaque
-function _headerSlots(b, t, num, total) {
+// Retorna { left: [itens lado a lado], center, right } ou null (desenho antigo, sequencial).
+// O selo vem sempre junto da frase: a pílula diz o "tipo" do post e a frase diz o que ele entrega.
+function _headerSlots(b, t, num, total, card) {
   const h = b.handle || '';
   const nn = `${String(num).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+  const pill = x => x ? { text: x, pill: true } : null;
+  const txt = (x, role = 'sub') => x ? { text: x, role } : null;
   let out = null;
-  if (t === 'badge')  out = [{ text: _hdrSelo(b) || b.name || '', pill: true }, { text: h, role: 'main' }];
-  if (t === 'number') out = [{ text: h, role: 'main' }, { text: nn, role: 'sub' }];
-  if (t === 'end')    out = [{ text: h, role: 'main' }, { text: 'Siga para mais', role: 'sub' }];
-  return out ? out.filter(x => x.text) : null;
+  if (t === 'cover') {
+    // Capa: selo + frase do topo (o @ costuma estar junto do avatar, perto da manchete). Sem frase: selo + @
+    const sl = _hdrSelo(b) || b.name || '';
+    out = b.fraseTopo ? { left: [pill(sl), txt(b.fraseTopo)] } : { left: [pill(sl)], right: txt(h, 'main') };
+  }
+  if (t === 'badge')  out = { left: [pill(_hdrSelo(b) || b.name || '')], right: txt(h, 'main') };
+  if (t === 'number') out = { left: [txt(h, 'main')], right: txt(nn) };
+  if (t === 'end')    out = { left: [txt(h, 'main')], right: txt('Siga para mais') };
+  // Com "Selo da capa" preenchido, Frase do topo / Revista / Livre ganham a pílula
+  if (b.seloCapa) {
+    if (t === 'tagline' && _hdrFrase(b)) out = { left: [pill(b.seloCapa), txt(_hdrFrase(b))] };
+    if (t === 'editorial3') out = { left: [pill(b.seloCapa)], center: txt(h, 'main'), right: txt(`${String(num).padStart(2, '0')}/${String(total).padStart(2, '0')}`, 'dim') };
+    if (t === 'free' && card?.header?.freeText) out = { left: [pill(b.seloCapa), txt(card.header.freeText, 'main')] };
+  }
+  if (!out) return null;
+  out.left = (out.left || []).filter(x => x && x.text);
+  if (!out.left.length && !out.right && !out.center) return null;
+  return out;
 }
 // Textos do cabeçalho: campos próprios da Identidade ("Selo da capa", "Frase do topo");
 // vazios, caem no nicho e no posicionamento como antes (marcas antigas não mudam)
