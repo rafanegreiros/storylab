@@ -4308,6 +4308,17 @@ function saveBrand() {
   applyBrandToCards();
   renderTrends();
   document.getElementById('brand-modal').style.display = 'none';
+  // Só textos (@, frase, nicho, ano, estilo do cabeçalho) mudaram: redesenha sem refazer o template,
+  // para não apagar as cores e ajustes feitos à mão nos cards. Cor/fonte mudou: pergunta antes.
+  const _visualKeys = ['primary','accent','dark','light','cta','fontDisplay','fontBody','fontImpact','support','typeLevel','corCards','tituloMarca'];
+  // Campo que ainda não existia na marca salva (undefined) não conta como mudança
+  const _visualChanged = _visualKeys.some(k => existing[k] !== undefined && existing[k] !== b[k])
+    || Object.keys(b.colorRoles || {}).some(k => existing.colorRoles?.[k] !== undefined && existing.colorRoles[k] !== b.colorRoles[k]);
+  if (S.step === 4 && S.cards.length && existing.id === b.id) {
+    if (_visualChanged && confirm('As cores ou fontes da marca mudaram. Refazer o visual dos cards com a nova identidade?\n\nIsso desfaz as cores ajustadas à mão. Em "Cancelar", os cards ficam como estão.')) _reapplyBrandToCards();
+    else renderFinal();
+    return;
+  }
   _reapplyBrandToCards();
 }
 
