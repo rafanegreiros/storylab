@@ -3090,6 +3090,25 @@ body.mob-ed-open { overflow:hidden; }
               <label style="display:flex;align-items:center;gap:6px;font-size:0.7rem;color:var(--ink2);cursor:pointer;"><input type="checkbox" id="brand-support-on" style="accent-color:var(--accent);"/> usar uma terceira cor da marca</label>
             </div>
           </div>
+          <div style="display:flex;flex-direction:column;gap:6px;background:var(--surface);border-radius:8px;padding:10px 12px;grid-column:1 / -1;">
+            <div style="font-size:0.58rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase">Cor nos cards</div>
+            <select id="brand-cor-cards" class="modal-input" style="cursor:pointer;padding:8px 10px;font-size:0.78rem;margin-bottom:0;width:100%;background:#fff;">
+              <option value="discreto">Discreto — cor só nos destaques</option>
+              <option value="equilibrado">Equilibrado — alguns coloridos</option>
+              <option value="marcante">Marcante — muitos coloridos</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:var(--ink2);cursor:pointer;">
+              <input type="checkbox" id="brand-titulo-marca" style="cursor:pointer;flex-shrink:0;accent-color:var(--accent);"> <span>Títulos na cor da marca <span style="color:var(--muted)">(nos cards claros)</span></span>
+            </label>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;background:var(--surface);border-radius:8px;padding:10px 12px;grid-column:1 / -1;">
+            <div style="font-size:0.58rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase">Base dos cards</div>
+            <select id="brand-base-cards" class="modal-input" style="cursor:pointer;padding:8px 10px;font-size:0.78rem;margin-bottom:0;width:100%;background:#fff;">
+              <option value="alternada">Alternada — claro e escuro</option>
+              <option value="clara">Clara — fundos claros</option>
+              <option value="escura">Escura — fundos escuros</option>
+            </select>
+          </div>
         </div>
         <div style="font-size:0.68rem;color:var(--muted);line-height:1.5;margin-top:8px;">Títulos e textos ficam sempre em <strong>preto ou branco</strong> — o que tiver mais contraste com o fundo. As cores da marca entram nos fundos de impacto, nas palavras destacadas, nos números e nos botões. Os fundos escuro e claro devem ser neutros (quase preto e quase branco).</div>
       </div>
@@ -3176,23 +3195,6 @@ body.mob-ed-open { overflow:hidden; }
             <option value="editorial">Editorial — capas usam a fonte de impacto</option>
             <option value="expressivo">Expressivo — a capa pode usar a fonte do template</option>
           </select>
-        </div>
-        <div>
-          <div class="modal-label">Cor nos cards</div>
-          <select id="brand-cor-cards" class="modal-input" style="cursor:pointer;padding:8px 10px;font-size:0.78rem;">
-            <option value="discreto">Discreto — fundos neutros, cor só nos destaques</option>
-            <option value="equilibrado">Equilibrado — alguns cards com a cor principal</option>
-            <option value="marcante">Marcante — mais cards coloridos, inclusive capa e fechamento</option>
-          </select>
-          <div class="modal-label" style="margin-top:10px">Base dos cards</div>
-          <select id="brand-base-cards" class="modal-input" style="cursor:pointer;padding:8px 10px;font-size:0.78rem;">
-            <option value="alternada">Alternada — claros e escuros se revezam</option>
-            <option value="clara">Clara — fundos claros, final na cor principal</option>
-            <option value="escura">Escura — fundos escuros</option>
-          </select>
-          <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:0.72rem;color:var(--ink2);cursor:pointer;">
-            <input type="checkbox" id="brand-titulo-marca" style="cursor:pointer;flex-shrink:0;"> <span>Títulos na cor da marca <span style="color:var(--muted)">(nos cards claros)</span></span>
-          </label>
         </div>
       </div>
 
