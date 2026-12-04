@@ -7142,7 +7142,7 @@ function seedBuiltInTemplates() {
     id: 'v2_editorial', v2: true, name: 'Editorial', ref: 'Estilo revista',
     description: 'Revista digital: manchete condensada na capa, título no alto + foto ou prova no meio + texto embaixo. Fundos alternam para dar ritmo.',
     impactFont: "'Archivo Black', sans-serif", shortText: 'split',
-    common: D({ header: { visible: true, template: 'editorial3', colorMode: 'auto' }, footer: { visible: false, template: 'dots', colorMode: 'auto' }, emphasis: 'color', emphasisColor: '$accent' }),
+    common: D({ header: { visible: true, template: 'auto', colorMode: 'auto' }, footer: { visible: false, template: 'dots', colorMode: 'auto' }, emphasis: 'color', emphasisColor: '$accent' }),
     roles: {
       capa: D({ bg: { type: 'image', color: dark, boxMode: false }, overlay: { visible: true, color: '#000000', direction: 'bottom-up', opacityStart: 0.88, opacityEnd: 0, reach: 66 },
         textAnchor: 'bottom', padX: 24, title: { size: 30, weight: 900, fontRole: 'impact', color: '$auto', align: 'center', uppercase: true },
@@ -9719,13 +9719,14 @@ function renderCardSidebar() {
   `);
 
   const HEADER_TEMPLATES = [
-    ['tagline',   'Frase central', 'Só a frase da identidade visual'],
-    ['signature', 'Assinatura',    '@handle · frase · ano'],
-    ['brand',     'Marca',         'Nome · @handle'],
-    ['niche',     'Nicho',         '@handle · nicho · ano'],
-    ['simple',    'Simples',       'Só @handle'],
-    ['authority', 'Autoridade',    'Nome · @handle · ano'],
-    ['free',      'Livre',         'Texto personalizado'],
+    ['auto',       'Automático',    'Capa: selo do tema · meio: nº do card · final: siga'],
+    ['badge',      'Selo do tema',  'Nicho em destaque · @handle'],
+    ['number',     'Número',        '@handle · 03 / 07'],
+    ['editorial3', 'Revista',       'Nicho · @handle · nº'],
+    ['signature',  'Assinatura',    '@handle · frase · ano'],
+    ['tagline',    'Frase central', 'Só a frase da identidade visual'],
+    ['simple',     'Simples',       'Só @handle'],
+    ['free',       'Livre',         'Texto personalizado'],
   ];
   const FOOTER_TEMPLATES = [
     ['numeric',  'Numérico',   '01 / 12'],
@@ -9735,7 +9736,7 @@ function renderCardSidebar() {
     ['swipe',    'Seta swipe', 'Indicador de arraste'],
     ['none',     'Oculto',     'Sem rodapé'],
   ];
-  const curHeaderTmpl = card.header?.template || 'signature';
+  const curHeaderTmpl = _headerTmplLegacy(card.header?.template || 'signature');
   const curFooterTmpl = card.footer?.template || 'numeric';
   const _bvSwap = getBrand();
 
@@ -12691,7 +12692,7 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
       ? (b.fontDisplay || "'Poppins', sans-serif")
       : (b.fontBody    || "'Roboto', sans-serif");
     const hFont    = `${hWeight} ${hFS}px ${hFamily}`;
-    const tmpl   = card.header.template || 'signature';
+    const tmpl   = _headerTmplResolved(card, idx + 1, S.cards.length);
     const hBaseY = hY;
 
     ctx.save();
@@ -12703,17 +12704,17 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
     const DOT_COL = subCol;
 
     if (tmpl === 'tagline') {
-      if (b.tagline) hItems.push({ text: b.tagline.toUpperCase(), color: subCol });
+      if (b.tagline) hItems.push({ text: b.tagline.toUpperCase(), color: subCol, wrap: true });
     } else if (tmpl === 'signature') {
       if (b.handle)  hItems.push({ text: b.handle.toUpperCase(),           color: hCol });
-      if (b.tagline) { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: b.tagline.toUpperCase(), color: subCol }); }
+      if (b.tagline) { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: b.tagline.toUpperCase(), color: subCol, wrap: true }); }
       if (b.year)    { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: String(b.year).toUpperCase(), color: dimCol }); }
     } else if (tmpl === 'brand') {
       if (b.name)   hItems.push({ text: b.name.toUpperCase(),   color: hCol });
       if (b.handle) { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: b.handle.toUpperCase(), color: subCol }); }
     } else if (tmpl === 'niche') {
       if (b.handle) hItems.push({ text: b.handle.toUpperCase(), color: hCol });
-      if (b.nicho)  { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: b.nicho.toUpperCase(),  color: subCol }); }
+      if (b.nicho)  { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: b.nicho.toUpperCase(),  color: subCol, wrap: true }); }
       if (b.year)   { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: String(b.year).toUpperCase(), color: dimCol }); }
     } else if (tmpl === 'simple') {
       if (b.handle) hItems.push({ text: b.handle.toUpperCase(), color: hCol });
@@ -12723,11 +12724,55 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
       if (b.year)   { if (hItems.length) hItems.push({ text: ' · ', color: DOT_COL }); hItems.push({ text: String(b.year).toUpperCase(), color: dimCol }); }
     } else if (tmpl === 'free') {
       const ft = card.header.freeText || '';
-      if (ft) hItems.push({ text: ft.toUpperCase(), color: hCol });
+      if (ft) hItems.push({ text: ft.toUpperCase(), color: hCol, wrap: true });
+    }
+
+    const hSlots = _headerSlots(b, tmpl, idx + 1, S.cards.length);
+    if (hSlots && hSlots.length) {
+      // Igual à prévia: linha de 27px, itens centralizados na vertical, um em cada ponta
+      const cy = 8 * SC + (11 * SC) / 2;
+      const usableS = EXW - hPad * 2;
+      const colOf = r => r === 'main' ? hCol : r === 'dim' ? dimCol : subCol;
+      const acc = b.accent || b.primary || '#0071e3';
+      const fitS = (t, w) => { let x = String(t).toUpperCase(); if (ctx.measureText(x).width <= w) return x; while (x.length > 1 && ctx.measureText(x + '…').width > w) x = x.slice(0, -1); return x + '…'; };
+      ctx.textBaseline = 'middle';
+      // Direita primeiro (não encolhe), esquerda ocupa o resto
+      let rightW = 0;
+      if (hSlots.length > 1) {
+        const r = hSlots[1];
+        ctx.font = hFont;
+        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${1 * SC}px`;
+        const rt = fitS(r.text, usableS * 0.5);
+        rightW = ctx.measureText(rt).width;
+        ctx.fillStyle = colOf(r.role); ctx.textAlign = 'right';
+        ctx.fillText(rt, EXW - hPad, cy);
+      }
+      const l = hSlots[0];
+      const leftMax = usableS - rightW - 8 * SC;
+      ctx.textAlign = 'left';
+      if (l.pill) {
+        ctx.font = `700 ${hFS}px ${hFamily}`;
+        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${0.8 * SC}px`;
+        const padP = 6 * SC;
+        const lt = fitS(l.text, Math.min(leftMax, usableS * 0.62) - padP * 2);
+        const pw = ctx.measureText(lt).width + padP * 2, ph = 11 * SC;
+        ctx.fillStyle = acc;
+        roundedRect(ctx, hPad, cy - ph / 2, pw, ph, ph / 2); ctx.fill();
+        ctx.fillStyle = _headerPillText(acc);
+        ctx.fillText(lt, hPad + padP, cy);
+      } else {
+        ctx.font = hFont;
+        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${1 * SC}px`;
+        ctx.fillStyle = colOf(l.role);
+        ctx.fillText(fitS(l.text, leftMax), hPad, cy);
+      }
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
+      ctx.font = hFont; ctx.textBaseline = 'top';
+      hItems.length = 0;
     }
 
     if (tmpl === 'editorial3' || tmpl === 'corners') {
-      const cols = _headerColumns(b, tmpl);
+      const cols = _headerColumns(b, tmpl, idx + 1, S.cards.length);
       // Mesmas proporções da prévia: assinatura 45% · @ 35% · ano 20% (cantos: 50/50), com 8px entre colunas
       const usable = EXW - hPad * 2 - (cols.length - 1) * 8 * SC;
       const shares = tmpl === 'editorial3' ? [0.45, 0.35, 0.20] : [0.5, 0.5];
@@ -12746,24 +12791,37 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
       hItems.length = 0;
     }
 
-    // Draw each item sequentially from hPad, wrapping to next line if needed
+    // Mesmo desenho da prévia: espaçamento entre letras (1px; 0,8px no texto longo) e o texto longo
+    // (frase, nicho, texto livre) quebra dentro da própria coluna; os outros itens ficam na 1ª linha.
     ctx.textAlign = 'left';
+    const _hLS = (it) => (it.wrap ? 0.8 : 1) * SC;
+    const _hW = (it, t) => { if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${_hLS(it)}px`; return ctx.measureText(t === undefined ? it.text : t).width; };
+    const _wrapIdx = hItems.findIndex(it => it.wrap);
+    const _fixedW = hItems.reduce((s, it, k) => s + (k === _wrapIdx ? 0 : _hW(it)), 0);
+    const _colW = Math.max(40 * SC, (EXW - hPad * 2) - _fixedW);
+    const _lineH = Math.round(hFS * 1.2);
     let hx = hPad;
-    const maxHx = EXW - hPad;
-    for (const item of hItems) {
+    hItems.forEach((item, k) => {
       ctx.fillStyle = item.color;
-      const iw = ctx.measureText(item.text).width;
-      if (hx + iw > maxHx && hx > hPad) {
-        // Wrap to second line
-        hx = hPad;
-        const hLineY = hBaseY + Math.round(hFS * 1.4);
-        ctx.fillText(item.text, hx, hLineY);
-        hx += iw;
-      } else {
+      if (k !== _wrapIdx) {
+        const w = _hW(item);
         ctx.fillText(item.text, hx, hBaseY);
-        hx += iw;
+        hx += w;
+        return;
       }
-    }
+      // Quebra por palavra dentro da coluna (no máximo 2 linhas, como na prévia de 400px)
+      const words = item.text.split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const tryT = cur ? cur + ' ' + w : w;
+        if (cur && _hW(item, tryT) > _colW) { lines.push(cur); cur = w; } else cur = tryT;
+      }
+      if (cur) lines.push(cur);
+      lines.forEach((ln, li) => ctx.fillText(ln, hx, hBaseY + li * _lineH));
+      hx += Math.min(_colW, Math.max(...lines.map(l => _hW(item, l)), 0));
+    });
+    if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.restore();
 
@@ -13607,7 +13665,7 @@ function triggerDownload(blob, filename) {
 // ── Header template renderer ──
 function brandHeaderHtml(isDark, num, total, card) {
   const b = getBrand();
-  const template = card?.header?.template || 'signature';
+  const template = _headerTmplResolved(card, num, total);
   const freeText = card?.header?.freeText || '';
 
   // Color: custom brand override > card colorMode
@@ -13640,6 +13698,17 @@ function brandHeaderHtml(isDark, num, total, card) {
   }
 
   let parts = [];
+
+  // Selo do tema / Número / Final (modo Automático): item à esquerda e item à direita
+  const slots = _headerSlots(b, template, num, total);
+  if (slots) {
+    const colOf = r => r === 'main' ? hCol : r === 'dim' ? dimCol : subCol;
+    const acc = b.accent || b.primary || '#0071e3';
+    const cells = slots.map((sl, k) => sl.pill
+      ? `<span style="font-family:${headerFF};font-size:0.4rem;letter-spacing:0.8px;text-transform:uppercase;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%;flex-shrink:1;min-width:0;line-height:11px;height:11px;padding:0 6px;border-radius:6px;background:${acc};color:${_headerPillText(acc)};">${_escHtml(sl.text)}</span>`
+      : `<span style="${baseStyle}color:${colOf(sl.role)};overflow:hidden;text-overflow:ellipsis;min-width:0;flex-shrink:${k ? 0 : 1};line-height:11px;">${_escHtml(sl.text)}</span>`).join('');
+    return `<div style="position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;height:27px;box-sizing:border-box;pointer-events:none;">${cells}</div>`;
+  }
 
   if (template === 'tagline') {
     // Só a frase central — estado padrão inicial
@@ -13686,7 +13755,7 @@ function brandHeaderHtml(isDark, num, total, card) {
     if (freeText) parts.push(`<span style="${wrapStyle}color:${hCol};">${freeText.toUpperCase()}</span>`);
   } else if (template === 'editorial3' || template === 'corners') {
     // Colunas espalhadas: esquerda · centro · direita (3 colunas) ou esquerda · direita (cantos)
-    const cols = _headerColumns(b, template);
+    const cols = _headerColumns(b, template, num, total);
     const cell = (t, align, col, grow) => `<span style="${baseStyle}color:${col};flex:${grow} 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:${align};">${_escHtml(t)}</span>`;
     const row = template === 'editorial3'
       ? cell(cols[0], 'left', subCol, 45) + cell(cols[1], 'center', hCol, 35) + cell(cols[2], 'right', dimCol, 20)
@@ -13713,14 +13782,46 @@ function brandHeaderHtml(isDark, num, total, card) {
   return `<div style="position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:baseline;flex-wrap:wrap;padding:10px 14px;gap:0;pointer-events:none;">${parts.join('')}</div>${sepHtml}`;
 }
 
+// Opções antigas que repetiam outras (Marca, Nicho, Autoridade) viram as equivalentes novas
+function _headerTmplLegacy(t) {
+  if (t === 'brand' || t === 'authority') return 'simple';
+  if (t === 'niche') return 'badge';
+  return t;
+}
+// Qual desenho o card usa. 'auto' escolhe pelo momento: capa → selo do tema; card final → @ + siga; meio → @ + número
+function _headerTmplResolved(card, num, total) {
+  const t = _headerTmplLegacy(card?.header?.template || 'signature');
+  if (t !== 'auto') return t;
+  const isCapa = num === 1 || card?.tipo === 'capa';
+  if (isCapa) return 'badge';
+  if (num === total || card?.tipo === 'fechamento') return 'end';
+  return 'number';
+}
+// Itens (esquerda, direita) dos cabeçalhos de duas pontas. role: main | sub | dim; pill = selo na cor de destaque
+function _headerSlots(b, t, num, total) {
+  const h = b.handle || '';
+  const nn = `${String(num).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+  let out = null;
+  if (t === 'badge')  out = [{ text: b.nicho || b.name || '', pill: true }, { text: h, role: 'main' }];
+  if (t === 'number') out = [{ text: h, role: 'main' }, { text: nn, role: 'sub' }];
+  if (t === 'end')    out = [{ text: h, role: 'main' }, { text: 'Siga para mais', role: 'sub' }];
+  return out ? out.filter(x => x.text) : null;
+}
+function _headerPillText(acc) { return isColorDark(acc) ? '#ffffff' : '#141210'; }
+
 // Colunas de cabeçalho espalhado (3 colunas / cantos)
-function _headerColumns(b, template) {
+function _headerColumns(b, template, num, total) {
   // Assinatura longa não cabe na coluna (vira "CARROSSÉIS COM POSICIONA…"): usa o nome da marca
   const tag = b.tagline && b.tagline.length > 24 ? '' : b.tagline;
-  const left = tag || b.name || b.nicho || '';
   const handle = b.handle || '';
-  const right = b.year ? `${b.year} //` : '';
-  return template === 'editorial3' ? [left, handle, right] : [left, handle];
+  if (template === 'editorial3') {
+    // Revista: tema · @ · número do card (sem repetir o nome da marca ao lado do @)
+    const left3 = b.nicho || tag || b.name || '';
+    const right3 = num ? `${String(num).padStart(2, '0')}/${String(total).padStart(2, '0')}` : (b.year ? `${b.year} //` : '');
+    return [left3, handle, right3];
+  }
+  const left = tag || b.name || b.nicho || '';
+  return [left, handle];
 }
 
 // ── Footer template renderer ──
