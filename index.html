@@ -3294,6 +3294,11 @@ body.mob-ed-open { overflow:hidden; }
             <input class="modal-input" id="brand-year" type="text" placeholder="2026" style="margin-bottom:0;padding:8px 10px;"/>
           </div>
         </div>
+        <div style="margin-top:8px">
+          <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Outros selos <span style="text-transform:none;letter-spacing:0;opacity:0.7">(um por linha de conteúdo · opcional)</span></div>
+          <textarea class="modal-input" id="brand-selos" rows="3" placeholder="N. LAB | Ideias sem normalidade&#10;Bastidor | Como pensamos" style="margin-bottom:0;padding:8px 10px;resize:vertical;min-height:64px;font-family:inherit;"></textarea>
+          <div style="font-size:0.62rem;color:var(--muted);margin-top:3px;line-height:1.4">Uma linha por selo: selo | frase do topo (até 24 letras cada). No carrossel, escolha o selo em Cabeçalho.</div>
+        </div>
       </div>
 
       <!-- Sobre a marca: orienta a IA -->
@@ -4010,6 +4015,7 @@ function openBrand() {
   if (document.getElementById('brand-nicho')) document.getElementById('brand-nicho').value = b.nicho || '';
   if (document.getElementById('brand-selo')) document.getElementById('brand-selo').value = b.seloCapa || '';
   if (document.getElementById('brand-frase-topo')) document.getElementById('brand-frase-topo').value = b.fraseTopo || '';
+  if (document.getElementById('brand-selos')) document.getElementById('brand-selos').value = _selosTxt(b.selos);
   if (document.getElementById('brand-proibidos')) document.getElementById('brand-proibidos').value = b.proibidos || '';
   if (document.getElementById('brand-linha')) document.getElementById('brand-linha').value = b.linha || '';
   if (document.getElementById('brand-fontes')) document.getElementById('brand-fontes').value = (_fontesConfianca(b)).join(', ');
@@ -4327,6 +4333,7 @@ function saveBrand() {
     nicho:    document.getElementById('brand-nicho')?.value.trim() || '',
     seloCapa: document.getElementById('brand-selo')?.value.trim() || '',
     fraseTopo: document.getElementById('brand-frase-topo')?.value.trim() || '',
+    selos:    _parseSelos(document.getElementById('brand-selos')?.value || ''),
     proibidos: document.getElementById('brand-proibidos')?.value.trim() || '',
     territorios: document.getElementById('brand-territorios')?.value.trim() || '',
     linha:    document.getElementById('brand-linha')?.value.trim() || '',
@@ -5065,7 +5072,7 @@ function resetAll() {
     imageData:null, imageAnalyzed:false, imageMime:'image/jpeg', cardImages:{}, editedCards: new Set(),
     fonteMode:'enriquecer', funil:'auto', tom:'Autoridade', triagem:null, triagemDeep:null, showDeep:false, headlines:[], headlineAngle:'', trendSource:null,
     selectedHeadline:null, espinha:null, espinhaSources:[], genKeys:{}, profundidade:'padrao', roteiro:null, roteiroCompleto:null, cardCount:'auto', selectedTemplate:null, renderCards:[], renderAnalysis:null, sources:[], postDescricao:'', postComentario:'',
-    imageGuide:null, semana:'', importado:false, cards:[], activeCardIdx:0 });
+    imageGuide:null, semana:'', importado:false, selo:null, cards:[], activeCardIdx:0 });
   initSidebar();
   document.getElementById('canvas').innerHTML = `
     <div class="empty-state">
@@ -9853,7 +9860,17 @@ function renderCardSidebar() {
         ${(()=>{
           if (!card.header.visible) return '';
           const CHKSVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="3"><polyline points="20,6 9,17 4,12"/></svg>';
-          let html = '<div style="display:flex;flex-direction:column;gap:3px;margin-top:4px;">';
+          let html = '';
+          const _bS = getBrand(), _sl = _bS.selos || [];
+          if (_sl.length) {
+            const cur = S.selo && S.selo.selo;
+            const chip = (i, t, on) => '<button onclick="setSeloCarrossel(' + i + ',' + idx + ')" style="padding:4px 9px;border-radius:999px;border:1.5px solid ' + (on?'var(--accent)':'var(--border)') + ';background:' + (on?'rgba(0,113,227,0.08)':'transparent') + ';font-size:0.68rem;font-weight:600;cursor:pointer;color:' + (on?'var(--accent)':'var(--ink)') + ';">' + _escHtml(t) + '</button>';
+            html += '<div style="font-size:0.6rem;color:var(--muted);margin-top:2px;">Selo deste carrossel</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 4px;">';
+            html += chip(-1, _bS.seloCapa || 'Principal', !cur);
+            _sl.forEach((x, i) => { html += chip(i, x.selo, cur === x.selo); });
+            html += '</div>';
+          }
+          html += '<div style="display:flex;flex-direction:column;gap:3px;margin-top:4px;">';
           HEADER_TEMPLATES.forEach(([val, label, desc]) => {
             const a = curHeaderTmpl === val;
             html += '<button onclick="setHeaderTemplate(' + idx + ',\'' + val + '\')" style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;border:1.5px solid ' + (a?'var(--accent)':'var(--border)') + ';background:' + (a?'rgba(0,113,227,0.08)':'transparent') + ';cursor:pointer;width:100%;text-align:left;"><div style="flex:1;"><div style="font-size:0.72rem;font-weight:600;color:' + (a?'var(--accent)':'var(--ink)') + ';">' + label + '</div><div style="font-size:0.6rem;color:var(--muted);">' + desc + '</div></div>' + (a ? CHKSVG : '') + '</button>';
@@ -11285,7 +11302,7 @@ function _usarTopoSug(idx, i) {
   refreshCard(idx); renderCardSidebar();
 }
 async function _sugerirTopoLivre(idx) {
-  const b = getBrand();
+  const b = _hdrB(getBrand());
   const tema = _topoTema();
   const hl = S.selectedHeadline ? _plainText(`${S.selectedHeadline.l1 || ''} ${S.selectedHeadline.l2 || ''}`) : _plainText(S.cards[0]?.title?.text || '');
   S._topoSug = { ...(S._topoSug || {}), tema, loading: true, erro: '' };
@@ -13935,6 +13952,7 @@ function _headerTmplResolved(card, num, total) {
 // Retorna { left: [itens lado a lado], center, right } ou null (desenho antigo, sequencial).
 // O selo vem sempre junto da frase: a pílula diz o "tipo" do post e a frase diz o que ele entrega.
 function _headerSlots(b, t, num, total, card) {
+  b = _hdrB(b);
   const h = b.handle || '';
   const nn = `${String(num).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
   const pill = x => x ? { text: x, pill: true } : null;
@@ -13961,8 +13979,36 @@ function _headerSlots(b, t, num, total, card) {
 }
 // Textos do cabeçalho: campos próprios da Identidade ("Selo da capa", "Frase do topo");
 // vazios, caem no nicho e no posicionamento como antes (marcas antigas não mudam)
-function _hdrSelo(b)  { return b.seloCapa || b.nicho || ''; }
-function _hdrFrase(b) { return b.fraseTopo || b.tagline || ''; }
+function _hdrSelo(b)  { const x = _hdrB(b); return x.seloCapa || x.nicho || ''; }
+function _hdrFrase(b) { const x = _hdrB(b); return x.fraseTopo || x.tagline || ''; }
+// Vários selos por marca (um por linha de conteúdo). Texto: "Selo | Frase" por linha
+function _parseSelos(txt) {
+  return String(txt || '').split(/\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const [sl, ...fr] = l.split(/\s*[|·]\s*/);
+    return { selo: (sl || '').trim().slice(0, 24), frase: fr.join(' ').trim().slice(0, 24) };
+  }).filter(x => x.selo).slice(0, 8);
+}
+function _selosTxt(list) { return (Array.isArray(list) ? list : []).map(x => x.frase ? `${x.selo} | ${x.frase}` : x.selo).join('\n'); }
+// Marca com o selo escolhido neste carrossel (S.selo). Sem escolha: selo principal da Identidade
+function _hdrB(b) {
+  const sel = S.selo;
+  if (!b || !sel || !sel.selo) return b;
+  return { ...b, seloCapa: sel.selo, fraseTopo: sel.frase || '' }; // sem frase própria: selo + @ (não mistura com a frase de outra linha)
+}
+// Acha o selo pelo texto (importação): devolve {selo, frase} da lista da marca, ou o texto como selo avulso
+function _seloPorTexto(b, txt, frase) {
+  const t = String(txt || '').trim(); if (!t) return null;
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  if (norm(t) === norm(b.seloCapa)) return frase ? { selo: b.seloCapa, frase: String(frase).slice(0, 24) } : null;
+  const m = (b.selos || []).find(x => norm(x.selo) === norm(t));
+  return { selo: (m ? m.selo : t).slice(0, 24), frase: String(frase || (m && m.frase) || '').slice(0, 24) };
+}
+function setSeloCarrossel(i, idx) {
+  const b = getBrand();
+  S.selo = i < 0 ? null : { ...(b.selos || [])[i] };
+  S.cards.forEach((c, k) => { if (k !== idx) refreshCard(k); });
+  refreshCard(idx); renderCardSidebar();
+}
 function _headerPillText(acc) { return isColorDark(acc) ? '#ffffff' : '#141210'; }
 
 // Colunas de cabeçalho espalhado (3 colunas / cantos)
@@ -14584,6 +14630,7 @@ function getSessionSnapshot() {
     imageGuide: S.imageGuide || null,
     semana: S.semana || '',
     importado: !!S.importado,
+    selo: S.selo || null,
     brand: getBrand(),
     brandId: getActiveBrandId(),
     savedAt: new Date().toISOString(),
@@ -15294,6 +15341,7 @@ async function _importarUm(c, brand) {
     roteiro: { objetivo: '', razao_viral: '', blocos, conclusao: f.titulo || '', fechamento: f.texto || '', cta: f.cta || '', credito: '' },
     sources: fontes, postDescricao: c.descricao || '', postComentario: c.primeiro_comentario || '',
     semana: c.semana || _semanaISO(), importado: true, cards: [], activeCardIdx: 0,
+    selo: _seloPorTexto(brand, c.selo, c.frase_topo),
   });
   _syncProofSources();
   const pag = paginarRoteiro(S.roteiro, 'auto');
@@ -15696,6 +15744,7 @@ function restoreSnap(snap, sessionId) {
     imageGuide: snap.imageGuide || null,
     semana: snap.semana || '',
     importado: !!snap.importado,
+    selo: snap.selo || null,
   });
   if (snap.brand) {
     const brands = getAllBrands();
