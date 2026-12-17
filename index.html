@@ -9132,7 +9132,8 @@ function _mobRenderSheet(P) {
     more = P.batchUploadBtn + X.bg;
   } else if (tool === 'fundo') {
     const ov = card.overlay || {};
-    const dark = ov.visible ? Math.round((ov.opacityEnd != null ? ov.opacityEnd : 0.6) * 100) : 0;
+    // Força do overlay = o ponto mais escuro do degradê (início ou fim)
+    const dark = ov.visible ? Math.round(Math.max(ov.opacityStart ?? 0.85, ov.opacityEnd ?? 0) * 100) : 0;
     ess = `<div>${lbl('Cor de fundo')}${sw(card.bg.color, `_mobSetBg(${idx},`)}</div>
       ${hasImg && !card.bg.boxMode ? P.slider('Escurecer a foto (%)', dark, 0, 100, 5, `(v)=>_mobSetDarken(${idx},v)`) : ''}`;
     more = X.bg + X.overlay;
@@ -9160,14 +9161,20 @@ function _mobSetBg(idx, c) {
   if (S.cards[idx].bg.type === 'gradient') S.cards[idx].bg.type = 'solid';
   setCardBgColor(idx, c); renderCardSidebar();
 }
-// Um controle só para o overlay: mantém a proporção início/fim do degradê do template
+// Atalho do celular: muda só a FORÇA do overlay. A forma do degradê (sólida, fim, meio e a proporção
+// entre início e fim) fica como o usuário desenhou em "Mais ajustes".
 function _mobSetDarken(idx, v) {
-  const o = S.cards[idx].overlay, end = Math.max(0, Math.min(100, +v)) / 100;
-  if (!end) o.visible = false;
-  else {
-    const ratio = o.opacityEnd ? (o.opacityStart || 0) / o.opacityEnd : 0.3;
-    o.visible = true; o.opacityEnd = end; o.opacityStart = Math.min(1, end * ratio);
+  const o = S.cards[idx].overlay, alvo = Math.max(0, Math.min(100, +v)) / 100;
+  if (!alvo) { o.visible = false; refreshCard(idx); return; } // desliga, mas guarda o desenho
+  const a0 = o.opacityStart ?? 0.85, a1 = o.opacityEnd ?? 0, atual = Math.max(a0, a1);
+  if (atual > 0) {
+    const k = alvo / atual;
+    o.opacityStart = Math.round(Math.min(1, a0 * k) * 100) / 100;
+    o.opacityEnd   = Math.round(Math.min(1, a1 * k) * 100) / 100;
+  } else {
+    o.opacityStart = o.opacityEnd = alvo; // sem desenho anterior: escurece a foto por igual
   }
+  o.visible = true;
   refreshCard(idx);
 }
 function _mobSetBoxH(idx, v) {
