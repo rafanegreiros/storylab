@@ -4147,9 +4147,26 @@ async function _abrirCarrosselDaMarca(brandId) {
         .sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')))[0] || null;
     } catch (e) { console.warn('Histórico da marca indisponível:', e.message); }
   }
+  // Último carrossel já exportado e não mexido depois: está pronto, a marca abre para um carrossel novo
+  if (ultimo) {
+    try {
+      const r = await fetch(BACKEND_URL + '/api/history/' + ultimo.id, { headers: { 'Authorization': 'Bearer ' + getAuthToken() } });
+      const d = await r.json();
+      const sn = typeof d.session_data === 'string' ? JSON.parse(d.session_data) : d.session_data;
+      if (_carrosselFinalizado(sn)) ultimo = null;
+    } catch (e) {}
+  }
   if (getActiveBrandId() !== brandId) return;                 // trocou de novo enquanto carregava
   if (ultimo) await loadSession(ultimo.id);
   else { resetAll(); S.brandId = brandId; }
+}
+// Exportado (ZIP ou imagens) e sem edição depois do export
+function _carrosselFinalizado(sn) {
+  return !!(sn && sn.exportadoEm && (!sn.editadoEm || sn.editadoEm <= sn.exportadoEm));
+}
+function _marcarExportado() {
+  S.exportadoEm = new Date().toISOString();
+  _salvarAgora().catch(e => console.warn('Salvar após exportar falhou:', e.message));
 }
 
 function confirmDeleteBrand(id) {
@@ -5108,7 +5125,7 @@ function resetAll() {
     imageData:null, imageAnalyzed:false, imageMime:'image/jpeg', cardImages:{}, editedCards: new Set(),
     fonteMode:'enriquecer', funil:'auto', tom:'Autoridade', triagem:null, triagemDeep:null, showDeep:false, headlines:[], headlineAngle:'', trendSource:null,
     selectedHeadline:null, espinha:null, espinhaSources:[], genKeys:{}, profundidade:'padrao', roteiro:null, roteiroCompleto:null, cardCount:'auto', selectedTemplate:null, renderCards:[], renderAnalysis:null, sources:[], postDescricao:'', postComentario:'',
-    imageGuide:null, semana:'', importado:false, selo:null, cards:[], activeCardIdx:0, brandId:'' });
+    imageGuide:null, semana:'', importado:false, selo:null, cards:[], activeCardIdx:0, brandId:'', exportadoEm:null, editadoEm:null });
   initSidebar();
   document.getElementById('canvas').innerHTML = `
     <div class="empty-state">
@@ -12487,6 +12504,7 @@ async function exportAllCardsSingle() {
       // Brief pause between downloads to avoid browser blocking
       await new Promise(r => setTimeout(r, 400));
     }
+    _marcarExportado();
   } catch(err) {
     alert('Erro ao exportar: ' + err.message);
   } finally {
@@ -12575,6 +12593,7 @@ async function exportAllCards() {
       }
     }
     if (fill2) fill2.style.width = '100%';
+    if (pngBlobs.length) _marcarExportado();
     if (status2) status2.textContent = videoFails.length
       ? `✅ ZIP baixado. O vídeo do card ${videoFails.join(', ')} não foi gerado: o arquivo original não está neste navegador. Use "Exportar este card (.mp4)" no card para enviá-lo de novo.`
       : `${total} cards exportados.`;
@@ -14640,6 +14659,8 @@ function getSessionSnapshot() {
     selo: S.selo || null,
     brand: getAllBrands().find(b => b.id === _carrosselBrandId()) || getBrand(),
     brandId: _carrosselBrandId(),
+    exportadoEm: S.exportadoEm || null,
+    editadoEm: S.editadoEm || null,
     savedAt: new Date().toISOString(),
   };
 }
@@ -14815,6 +14836,7 @@ window.addEventListener('beforeunload', e => {
 });
 
 async function autoSave() {
+  S.editadoEm = new Date().toISOString();   // toda edição passa por aqui (o export e a troca de marca não)
   if (!currentSession || _importando) return;
   if (S.step < 1 || !S.triagem) return; // only after triagem
 
@@ -15813,6 +15835,8 @@ function restoreSnap(snap, sessionId) {
     semana: snap.semana || '',
     importado: !!snap.importado,
     selo: snap.selo || null,
+    exportadoEm: snap.exportadoEm || null,
+    editadoEm: snap.editadoEm || null,
   });
   if (snap.brand) {
     const brands = getAllBrands();
