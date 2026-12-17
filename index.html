@@ -4115,12 +4115,41 @@ function renderBrandSwitcher() {
     </div>`;
 }
 
-function switchBrand(id) {
+async function switchBrand(id) {
+  const antes = getActiveBrandId();
   setActiveBrandId(id);
   applyBrandToCards();
   renderTrends();
-  _reapplyBrandToCards();
   openBrand(); // re-render modal with new brand
+  if (id !== antes) await _abrirCarrosselDaMarca(id);
+}
+
+// ── Carrossel pertence à marca em que foi criado ──
+// Marca do carrossel aberto: fixada no 1º salvamento (ou ao abrir do histórico); trocar a marca ativa não muda
+function _carrosselBrandId() {
+  if (!S.brandId) S.brandId = getActiveBrandId() || '';
+  return S.brandId;
+}
+function _carrosselAberto() { return S.step >= 1 && !!S.triagem; }
+// Trocou a marca ativa: guarda o carrossel aberto na marca dele e abre o último carrossel editado da nova marca.
+// Sem nenhum (ou sem conta): começa do zero, na etapa Insumo.
+async function _abrirCarrosselDaMarca(brandId) {
+  if (S.brandId === brandId && _carrosselAberto()) return;   // o aberto já é desta marca
+  if (_carrosselAberto()) { try { await _salvarAgora(); } catch (e) {} }
+  let ultimo = null;
+  if (currentSession) {
+    try {
+      const res = await fetch(BACKEND_URL + '/api/history', { headers: { 'Authorization': 'Bearer ' + getAuthToken() } });
+      const data = await res.json();
+      const meta = _histMeta();
+      ultimo = (data.history || [])
+        .filter(it => (it.brand_id || meta[it.id]?.brandId || '') === brandId)
+        .sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')))[0] || null;
+    } catch (e) { console.warn('Histórico da marca indisponível:', e.message); }
+  }
+  if (getActiveBrandId() !== brandId) return;                 // trocou de novo enquanto carregava
+  if (ultimo) await loadSession(ultimo.id);
+  else { resetAll(); S.brandId = brandId; }
 }
 
 function confirmDeleteBrand(id) {
@@ -4128,10 +4157,12 @@ function confirmDeleteBrand(id) {
   if (brands.length <= 1) { alert('Você precisa ter ao menos uma identidade.'); return; }
   const br = brands.find(b => b.id === id);
   if (!confirm(`Remover a identidade "${br?.name || id}"? Esta ação não pode ser desfeita.`)) return;
+  const eraDoCarrossel = _carrosselAberto() && (S.brandId || getActiveBrandId()) === id;
   deleteBrand(id);
   applyBrandToCards();
-  _reapplyBrandToCards();
   openBrand();
+  // A marca do carrossel aberto foi removida: abre o último carrossel da marca que ficou ativa
+  if (eraDoCarrossel) { S.brandId = ''; _abrirCarrosselDaMarca(getActiveBrandId()); }
 }
 
 async function createBrandFromModal() {
@@ -4367,6 +4398,8 @@ function saveBrand() {
   const _visualChanged = _visualKeys.some(k => existing[k] !== undefined && existing[k] !== b[k])
     || (existing.baseCards || 'alternada') !== (b.baseCards || 'alternada')
     || Object.keys(b.colorRoles || {}).some(k => existing.colorRoles?.[k] !== undefined && existing.colorRoles[k] !== b.colorRoles[k]);
+  // Salvou outra identidade que não é a do carrossel aberto: ela vira a ativa e o carrossel dela abre
+  if (_carrosselAberto() && S.brandId && S.brandId !== b.id) { _abrirCarrosselDaMarca(b.id); return; }
   if (S.step === 4 && S.cards.length && existing.id === b.id) {
     if (_visualChanged && confirm('As cores ou fontes da marca mudaram. Refazer o visual dos cards com a nova identidade?\n\nIsso desfaz as cores ajustadas à mão. Em "Cancelar", os cards ficam como estão.')) _reapplyBrandToCards();
     else renderFinal();
@@ -5075,7 +5108,7 @@ function resetAll() {
     imageData:null, imageAnalyzed:false, imageMime:'image/jpeg', cardImages:{}, editedCards: new Set(),
     fonteMode:'enriquecer', funil:'auto', tom:'Autoridade', triagem:null, triagemDeep:null, showDeep:false, headlines:[], headlineAngle:'', trendSource:null,
     selectedHeadline:null, espinha:null, espinhaSources:[], genKeys:{}, profundidade:'padrao', roteiro:null, roteiroCompleto:null, cardCount:'auto', selectedTemplate:null, renderCards:[], renderAnalysis:null, sources:[], postDescricao:'', postComentario:'',
-    imageGuide:null, semana:'', importado:false, selo:null, cards:[], activeCardIdx:0 });
+    imageGuide:null, semana:'', importado:false, selo:null, cards:[], activeCardIdx:0, brandId:'' });
   initSidebar();
   document.getElementById('canvas').innerHTML = `
     <div class="empty-state">
@@ -14605,8 +14638,8 @@ function getSessionSnapshot() {
     semana: S.semana || '',
     importado: !!S.importado,
     selo: S.selo || null,
-    brand: getBrand(),
-    brandId: getActiveBrandId(),
+    brand: getAllBrands().find(b => b.id === _carrosselBrandId()) || getBrand(),
+    brandId: _carrosselBrandId(),
     savedAt: new Date().toISOString(),
   };
 }
@@ -14786,44 +14819,44 @@ async function autoSave() {
   if (S.step < 1 || !S.triagem) return; // only after triagem
 
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      const token = getAuthToken();
-      const snap = getSessionSnapshot();
-      const tema = S.triagem?.tema_central || 'Sem título';
-      if (!S.semana) S.semana = _semanaISO();
-      const brand = getBrand();
-      const body = JSON.stringify({ session_data: JSON.stringify({ ...snap, semana: S.semana }), tema, step: S.step,
-        brand_id: getActiveBrandId() || '', brand_name: brand?.name || '', week_tag: S.semana });
-      const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+  saveTimer = setTimeout(() => { _salvarAgora().catch(e => console.warn('AutoSave failed:', e.message)); }, 1500);
+}
+// Salva já (sem esperar o 1,5 s do autoSave): usado antes de trocar de marca
+async function _salvarAgora() {
+  clearTimeout(saveTimer);
+  if (!currentSession || _importando || S.step < 1 || !S.triagem) return;
+  const token = getAuthToken();
+  const snap = getSessionSnapshot();
+  const tema = S.triagem?.tema_central || 'Sem título';
+  if (!S.semana) S.semana = _semanaISO();
+  const brand = snap.brand;
+  const body = JSON.stringify({ session_data: JSON.stringify({ ...snap, semana: S.semana }), tema, step: S.step,
+    brand_id: snap.brandId || '', brand_name: brand?.name || '', week_tag: S.semana });
+  const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
 
-      if (activeSessionId) {
-        // Update existing session — same record, no duplicates
-        await fetch(BACKEND_URL + '/api/history/' + activeSessionId, {
-          method: 'PUT', headers, body
-        });
-      } else {
-        // First save — create new session and store its ID
-        const res = await fetch(BACKEND_URL + '/api/history', {
-          method: 'POST', headers, body
-        });
-        const data = await res.json();
-        if (data.id) {
-          activeSessionId = data.id;
-          await migrateImagesOnNewSession(data.id);
-          refreshUsage(true);
-        }
-      }
-
-      _histMetaSet(activeSessionId, { brandId: getActiveBrandId() || '', brandName: brand?.name || '', semana: S.semana });
-      showSaveIndicator();
-      _rememberSession();
-      // Persist images in IndexedDB (no size limits)
-      await saveImagesToStorage(activeSessionId);
-    } catch(e) {
-      console.warn('AutoSave failed:', e.message);
+  if (activeSessionId) {
+    // Update existing session — same record, no duplicates
+    await fetch(BACKEND_URL + '/api/history/' + activeSessionId, {
+      method: 'PUT', headers, body
+    });
+  } else {
+    // First save — create new session and store its ID
+    const res = await fetch(BACKEND_URL + '/api/history', {
+      method: 'POST', headers, body
+    });
+    const data = await res.json();
+    if (data.id) {
+      activeSessionId = data.id;
+      await migrateImagesOnNewSession(data.id);
+      refreshUsage(true);
     }
-  }, 1500);
+  }
+
+  _histMetaSet(activeSessionId, { brandId: snap.brandId || '', brandName: brand?.name || '', semana: S.semana });
+  showSaveIndicator();
+  _rememberSession();
+  // Persist images in IndexedDB (no size limits)
+  await saveImagesToStorage(activeSessionId);
 }
 
 // Contador de carrosséis do mês, com aviso quando estiverem acabando
@@ -15791,6 +15824,8 @@ function restoreSnap(snap, sessionId) {
     // Legacy snaps without brandId: also already resolved by modal
     applyBrandToCards();
   }
+  // Marca do carrossel: a salva nele (se ainda existir); carrossel antigo sem marca fica com a ativa (escolhida no aviso)
+  S.brandId = (snap.brandId && getAllBrands().some(b => b.id === snap.brandId)) ? snap.brandId : (getActiveBrandId() || '');
   // Restore images from IndexedDB (async) — re-render when done
   const _sessId = sessionId || activeSessionId;
   loadImagesFromStorage(_sessId).then(imgData => {
