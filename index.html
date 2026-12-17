@@ -3283,9 +3283,9 @@ body.mob-ed-open { overflow:hidden; }
             <input class="modal-input" id="brand-handle" type="text" placeholder="@storycards__" style="margin-bottom:0;padding:8px 10px;"/>
           </div>
           <div>
-            <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Selo da capa</div>
-            <input class="modal-input" id="brand-selo" type="text" maxlength="24" placeholder="ex: Em alta" style="margin-bottom:0;padding:8px 10px;"/>
-            <div style="font-size:0.62rem;color:var(--muted);margin-top:3px;line-height:1.4">A pílula colorida da capa. 1 ou 2 palavras.</div>
+            <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Editoria principal</div>
+            <input class="modal-input" id="brand-selo" type="text" maxlength="26" placeholder="ex: Leitura de marca *" style="margin-bottom:0;padding:8px 10px;"/>
+            <div style="font-size:0.62rem;color:var(--muted);margin-top:3px;line-height:1.4">A tag colorida da capa. 1 a 3 palavras.</div>
           </div>
           <div>
             <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Frase do topo</div>
@@ -3298,9 +3298,9 @@ body.mob-ed-open { overflow:hidden; }
           </div>
         </div>
         <div style="margin-top:8px">
-          <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Outros selos <span style="text-transform:none;letter-spacing:0;opacity:0.7">(um por linha de conteúdo · opcional)</span></div>
-          <textarea class="modal-input" id="brand-selos" rows="3" placeholder="N. LAB | Ideias sem normalidade&#10;Bastidor | Como pensamos" style="margin-bottom:0;padding:8px 10px;resize:vertical;min-height:64px;font-family:inherit;"></textarea>
-          <div style="font-size:0.62rem;color:var(--muted);margin-top:3px;line-height:1.4">Uma linha por selo: selo | frase do topo (até 24 letras cada). No carrossel, escolha o selo em Cabeçalho.</div>
+          <div style="font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Editorias <span style="text-transform:none;letter-spacing:0;opacity:0.7">(tags do tema · uma por linha)</span></div>
+          <textarea class="modal-input" id="brand-selos" rows="4" placeholder="Produto&#10;Design&#10;Branding&#10;Comunicação" style="margin-bottom:0;padding:8px 10px;resize:vertical;min-height:64px;font-family:inherit;"></textarea>
+          <div style="font-size:0.62rem;color:var(--muted);margin-top:3px;line-height:1.4">Até 20. A IA dá preferência a elas; se nenhuma combinar com o tema, sugere outra. A tag aparece acima da headline da capa (template Editorial). Termine com * para virar série: "Leitura de marca *" vira "LEITURA DE MARCA · CAIXA".</div>
         </div>
       </div>
 
@@ -5125,7 +5125,7 @@ function resetAll() {
     imageData:null, imageAnalyzed:false, imageMime:'image/jpeg', cardImages:{}, editedCards: new Set(),
     fonteMode:'enriquecer', funil:'auto', tom:'Autoridade', triagem:null, triagemDeep:null, showDeep:false, headlines:[], headlineAngle:'', trendSource:null,
     selectedHeadline:null, espinha:null, espinhaSources:[], genKeys:{}, profundidade:'padrao', roteiro:null, roteiroCompleto:null, cardCount:'auto', selectedTemplate:null, renderCards:[], renderAnalysis:null, sources:[], postDescricao:'', postComentario:'',
-    imageGuide:null, semana:'', importado:false, selo:null, cards:[], activeCardIdx:0, brandId:'', exportadoEm:null, editadoEm:null });
+    imageGuide:null, semana:'', importado:false, selo:null, tag:undefined, tagOpcoes:[], tagManual:false, cards:[], activeCardIdx:0, brandId:'', exportadoEm:null, editadoEm:null });
   initSidebar();
   document.getElementById('canvas').innerHTML = `
     <div class="empty-state">
@@ -5924,6 +5924,16 @@ const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
 function _proibidosMarca() {
   return (getBrand().proibidos || '').split(/[,;\n]+/).map(t => t.trim().replace(/^["“']|["”']$/g, '')).filter(Boolean);
 }
+// Tag do tema: a IA dá nome à editoria do post (prefere a lista da marca; se nada servir, cria uma)
+const TAG_EXEMPLOS = `Exemplos: manchete sobre Hailey Bieber quase cancelada e a marca de skincare de US$ 1 bilhão → "Negócios"; rapper da Baixada Fluminense dominando o Instagram → "Rap & Negócios"; esportes em grupo virando os novos clubes sociais → "Corrida".`;
+function _regraEditoria() {
+  const ed = _editorias();
+  return `\n- "editoria": a editoria do post, que vai numa tag acima da manchete da capa: 1 a 3 palavras (até 24 letras) que nomeiam o território do assunto, não um resumo da manchete. `
+    + (ed.length ? `Se um destes nomes da marca descrever bem o assunto, use-o igual (sem o *): ${ed.map(e => `"${e.nome}"${e.serie ? ' (série)' : ''}`).join(', ')}. Se nenhum servir, crie uma no mesmo estilo. ` : '')
+    + TAG_EXEMPLOS
+    + `\n- "editoria_opcoes": 3 outras editorias possíveis, curtas e diferentes entre si e da escolhida.`
+    + (ed.some(e => e.serie) ? `\n- "editoria_sujeito": só se a editoria escolhida for (série): o nome curto da marca, pessoa ou produto analisado (ex.: "Caixa"), até 16 letras. Senão, vazio.` : '\n- "editoria_sujeito": vazio.');
+}
 function _regrasMarca() {
   const p = _proibidosMarca();
   const linha = (getActiveBrand()?.linha || '').trim().slice(0, 1500);
@@ -6017,10 +6027,10 @@ ${ROTEIRO_REGRAS}${_regrasMarca()}
 - "fechamento": 1 frase curta que complementa a conclusão SEM pedir ação (ou string vazia).
 - "cta": ${CTA_REGRA}
 - "cta_opcoes": 3 alternativas ao cta, com a mesma regra e ações diferentes entre si (uma de salvar, uma de enviar, uma de seguir), ligadas ao assunto.
-- "credito": deixe vazio (o sistema preenche).
+- "credito": deixe vazio (o sistema preenche).${_regraEditoria()}
 
 Responda SOMENTE com JSON válido:
-{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","fechamento":"","cta":"","cta_opcoes":["","",""],"credito":""}`;
+{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","fechamento":"","cta":"","cta_opcoes":["","",""],"credito":"","editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
   try {
     const data = extractJSON(await callClaude(prompt, 4000, 4, 150000));
     if (!data.blocos?.length) throw new Error('O roteiro veio vazio. Tente novamente.');
@@ -6029,6 +6039,8 @@ Responda SOMENTE com JSON válido:
     data.ctaOpcoes = _ctaOpcoesLimpas(data.cta_opcoes, data.cta); delete data.cta_opcoes;
     data.credito = _creditoInsumo();
     S.roteiro = data;
+    S.tag = _tagDaIA(data.editoria, data.editoria_sujeito); S.tagManual = false;
+    S.tagOpcoes = _tagOpcoesLimpas(data.editoria_opcoes, S.tag);
     S.roteiroCompleto = null;
     S.cardCount = 'auto';
     await revisarRoteiro({ etapa: 2, total: 2 });
@@ -6954,6 +6966,7 @@ function _buildCardsV2(items, tpl, b) {
       card.kicker.visible = !!tok; card.kicker.text = tok || '';
     } else if (kf === 'guide' && it.role === 'capa' && nBlocks > 1) { card.kicker.visible = true; card.kicker.text = `GUIA EM ${nBlocks} PASSOS`; }
     else card.kicker.visible = false;
+    if (it.role === 'capa') _aplicarTagCapa(card);
     // Evidência real (print de matéria)
     if (evIdx.includes(i)) {
       const pv = evProva[i] || provas[evK++];
@@ -7283,7 +7296,7 @@ function seedBuiltInTemplates() {
     common: D({ header: { visible: true, template: 'auto', colorMode: 'auto' }, footer: { visible: false, template: 'dots', colorMode: 'auto' }, emphasis: 'color', emphasisColor: '$accent' }),
     roles: {
       capa: D({ bg: { type: 'image', color: dark, boxMode: false }, overlay: { visible: true, color: '#000000', direction: 'bottom-up', opacityStart: 0.88, opacityEnd: 0, reach: 66 },
-        textAnchor: 'bottom', padX: 24, title: { size: 30, weight: 900, fontRole: 'impact', color: '$auto', align: 'center', uppercase: true },
+        tagCapa: true, textAnchor: 'bottom', padX: 24, title: { size: 30, weight: 900, fontRole: 'impact', color: '$auto', align: 'center', uppercase: true },
         body: { visible: true, size: 12, color: '$auto', align: 'center', fontRole: 'body' }, header: { colorMode: 'light' }, footer: { colorMode: 'light' } }),
       virada: [
         D({ bg: { type: 'image', color: light, boxMode: true, boxTextLayout: 'middle', boxY: 31, boxH: 40, boxW: 88 }, title: { size: 18, weight: 800, fontRole: 'display', color: '$auto' }, body: { size: 11.5, color: '$auto' } }),
@@ -7610,6 +7623,7 @@ async function runRender(opts = {}) {
       razao_viral: S.roteiro.razao_viral || '',
     };
     const b = getBrand();
+    if (S.tag === undefined) S.tag = _tagPalpite(b);
 
     // Build S.cards[] with full state for each card
     S.cards = rawCards.map((c, i) => {
@@ -8482,7 +8496,8 @@ function renderCardHtml(card, idx, total) {
 
   let bodyHtml = parseInlineMarkers(card.body.text || '');
 
-  const kickerHtml = (_kickerOn(card) && !card.bg.boxMode) ? `<div data-field="kicker" data-drag="kicker" style="${_dragCss(card, 'kicker')}font-family:${card.kicker.fontFamily || card.title.fontFamily};font-weight:${card.kicker.weight || 900};font-size:${card.kicker.size}px;line-height:1;color:${card.kicker.color || card.title.color};text-align:${card.title.align};white-space:nowrap;letter-spacing:-0.02em;">${_escHtml(card.kicker.text)}</div>` : '';
+  const kickerHtml = (_kickerOn(card) && !card.bg.boxMode && card.kicker.style === 'pill') ? _tagPillHtml(card)
+    : (_kickerOn(card) && !card.bg.boxMode) ? `<div data-field="kicker" data-drag="kicker" style="${_dragCss(card, 'kicker')}font-family:${card.kicker.fontFamily || card.title.fontFamily};font-weight:${card.kicker.weight || 900};font-size:${card.kicker.size}px;line-height:1;color:${card.kicker.color || card.title.color};text-align:${card.title.align};white-space:nowrap;letter-spacing:-0.02em;">${_escHtml(card.kicker.text)}</div>` : '';
   // Avatar colado acima do título: item de altura zero (não mexe no bloco), o avatar fica ${AV.near}px acima
   const avAttHtml = _avAttached(card) ? `<div style="height:0;margin-bottom:-6px;position:relative;flex-shrink:0;">
       <div data-drag="avatar" style="position:absolute;left:0;right:0;bottom:${AV.near}px;height:${AV.D}px;display:flex;align-items:center;justify-content:${{ center: 'center', right: 'flex-end' }[card.title.align] || 'flex-start'};transform:translate(${card.avatar.offsetX || 0}px,${card.avatar.offsetY || 0}px);${_dragCss(card, 'avatar')}">
@@ -9115,7 +9130,7 @@ function _mobRenderSheet(P) {
       <div>${lbl('Cor')}${sw(card.title.color, `setCardTitleColor(${idx},`)}</div>
       ${card.bg.boxMode ? '' : `<div>${lbl('Posição')}${seg([['top', 'Topo'], ['center', 'Centro'], ['bottom', 'Base'], ['split', 'Dividido']].map(([k, l]) => [(card.textAnchor || 'center') === k, l, `setTextAnchor(${idx},'${k}')`]))}</div>`}`;
     ess += `<div class="me-hint">Para mover, toque no título no card e arraste com o dedo.</div>`;
-    more = X.title;
+    more = (X.tag || '') + X.title;
   } else if (tool === 'texto') {
     ess = `${P.toggle('Mostrar texto', card.body.visible, `toggleBodyVisible(${idx})`)}
       ${card.body.visible ? `<div>${lbl('Texto')}<textarea class="me-ta" style="min-height:110px" oninput="S.cards[${idx}].body.text=this.value;refreshCard(${idx})">${esc(card.body.text)}</textarea></div>
@@ -9770,6 +9785,22 @@ function renderCardSidebar() {
       <div style="display:flex;gap:4px;">${[['top', 'Topo'], ['center', 'Centro'], ['bottom', 'Base'], ['split', 'Dividido']].map(([k, l]) =>
         `<button onclick="setTextAnchor(${idx},'${k}')" style="flex:1;padding:6px 4px;border-radius:6px;font-size:0.68rem;cursor:pointer;border:1.5px solid ${(card.textAnchor || 'center') === k ? 'var(--accent)' : 'var(--border)'};background:${(card.textAnchor || 'center') === k ? 'var(--accent)' : 'transparent'};color:${(card.textAnchor || 'center') === k ? '#fff' : 'var(--ink2)'};">${l}</button>`).join('')}</div>
     </div>`;
+  const _edT = _editorias(), _sugT = (S.tagOpcoes || []).filter(x => !_edT.some(e => _tagNorm(e.nome) === _tagNorm(x)));
+  const _tagChip = (call, l, on) => `<button onclick="${call}" style="padding:5px 10px;border-radius:999px;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'rgba(0,113,227,0.08)' : 'transparent'};font-size:0.7rem;font-weight:600;cursor:pointer;color:${on ? 'var(--accent)' : 'var(--ink2)'};">${_escHtml(l)}</button>`;
+  const _tagAtual = S.tag && S.tag.nome, _tagNaLista = _tagAtual && _edT.some(e => e.nome === _tagAtual);
+  const tagSection = !card.tagCapa ? '' : section('tag', '', 'Tag do tema', `
+      ${_tagAtual && !_tagNaLista ? `<div class="field-label" style="margin-bottom:5px;">Sugerida pela IA</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">${_tagChip('', _tagAtual, true)}</div>` : ''}
+      ${_sugT.length ? `<div class="field-label" style="margin-bottom:5px;">Outras sugestões</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">${_sugT.map(x => _tagChip(`setTagSugestao(${(S.tagOpcoes || []).indexOf(x)})`, x, false)).join('')}</div>` : ''}
+      ${_edT.length ? `<div class="field-label" style="margin-bottom:5px;">Editorias da marca</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">${_edT.map((e, i) => _tagChip(`setTagCarrossel(${i})`, e.nome + (e.serie ? ' ·…' : ''), _tagAtual === e.nome)).join('')}</div>` : ''}
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input type="text" maxlength="24" value="${_escHtml(_tagAtual && !_tagNaLista ? _tagAtual : '')}" onchange="setTagLivre(this.value);renderCardSidebar()" placeholder="Escrever outra tag" style="flex:1;min-width:0;padding:7px 10px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink);font-size:0.78rem;"/>
+        ${_tagChip('setTagCarrossel(-1)', 'Sem tag', !_tagAtual)}
+      </div>
+      ${S.tag && S.tag.serie ? `<div style="margin-top:10px;"><div class="field-label" style="margin-bottom:5px;">Nome do analisado</div>
+        <input type="text" maxlength="16" value="${_escHtml(S.tag.sujeito || '')}" oninput="setTagSujeito(this.value)" placeholder="ex: Caixa" style="width:100%;padding:7px 10px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink);font-size:0.78rem;"/></div>` : ''}
+      <button id="tag-sug-btn" onclick="sugerirTagIA(false)" style="width:100%;margin-top:10px;padding:7px;border-radius:6px;border:1.5px solid var(--border);background:transparent;cursor:pointer;font-size:0.72rem;color:var(--ink2);">✨ Sugerir com IA</button>
+      <div style="font-size:0.65rem;color:var(--muted);margin-top:8px;line-height:1.4;">Aparece acima da headline, só na capa.${_edT.length ? '' : ' Cadastre as editorias da marca em Identidade Visual para a IA dar preferência a elas.'}</div>`);
+
   const titleSection = section('title', '', 'Headline / Título', anchorRow + `
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div>
@@ -10089,13 +10120,14 @@ function renderCardSidebar() {
   if (_mobEdActive()) {
     sidebarBody.innerHTML = '';
     _mobRenderSheet({ idx, card, palette, slider, toggle, batchUploadBtn,
-      sections: { bg: bgSection, overlay: overlaySection, title: titleSection, body: bodySection, evidence: evidenceSection, components: componentsSection } });
+      sections: { bg: bgSection, overlay: overlaySection, tag: tagSection, title: titleSection, body: bodySection, evidence: evidenceSection, components: componentsSection } });
     return;
   }
   sidebarBody.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;">
     ${batchUploadBtn}
     ${bgSection}
     ${overlaySection}
+    ${tagSection}
     ${titleSection}
     ${bodySection}
     ${evidenceSection}
@@ -13467,7 +13499,25 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
     const blockTop = (anchor === 'top' || anchor === 'split') ? _textTopSC
                    : anchor === 'bottom' ? EXH - _textBotSC - totalBlockH
                    : CARD_CENTER_Y - totalBlockH / 2;
-    if (kOn) {
+    if (kOn && card.kicker.style === 'pill') {
+      // Tag do tema: pílula na cor de destaque (mesmas medidas de _tagPillHtml)
+      const pc = _tagPillCores(), fam = card.body.fontFamily || "'Roboto', sans-serif";
+      const fpx = TAG_PILL.font * SC, padX = TAG_PILL.padX * SC;
+      ctx.save();
+      ctx.font = `700 ${fpx}px ${fam}`;
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = `${TAG_PILL.ls * SC}px`;
+      const w = ctx.measureText(card.kicker.text).width + 2 * padX;
+      const dK = _dragOff(card, 'kicker');
+      const x0 = (tAlign === 'center' ? (EXW - w) / 2 : tAlign === 'right' ? EXW - tPad - w : tPad) + tOffX + dK.x * SC;
+      const y0 = blockTop + tOffY + dK.y * SC;
+      ctx.fillStyle = pc.bg; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x0, y0, w, kFS, TAG_PILL.radius * SC); else ctx.rect(x0, y0, w, kFS);
+      ctx.fill();
+      ctx.fillStyle = pc.fg; ctx.textAlign = 'left';
+      ctx.fillText(card.kicker.text, x0 + padX, y0 + baselineIn({ weight: '700', italic: false, family: fam }, fpx, kFS / fpx));
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
+      ctx.restore();
+    } else if (kOn) {
       ctx.save();
       ctx.font = `${kStyle.weight} ${kFS}px ${kStyle.family}`;
       ctx.fillStyle = card.kicker.color || card.title.color;
@@ -14062,6 +14112,8 @@ function _headerTmplResolved(card, num, total) {
   const t = _headerTmplLegacy(card?.header?.template || 'signature');
   if (t !== 'auto') return t;
   const isCapa = num === 1 || card?.tipo === 'capa';
+  // Carrossel novo com tag do tema (ou "Sem tag"): a tag fica acima da headline, o cabeçalho da capa é só @ + número
+  if (isCapa && card?.tagCapa && S.tag !== undefined) return 'number';
   if (isCapa) return 'cover';
   if (num === total || card?.tipo === 'fechamento') return 'end';
   return 'number';
@@ -14097,16 +14149,123 @@ function _headerSlots(b, t, num, total, card) {
 }
 // Textos do cabeçalho: campos próprios da Identidade ("Selo da capa", "Frase do topo");
 // vazios, caem no nicho e no posicionamento como antes (marcas antigas não mudam)
-function _hdrSelo(b)  { const x = _hdrB(b); return x.seloCapa || x.nicho || ''; }
+function _hdrSelo(b)  { const x = _hdrB(b); return String(x.seloCapa || '').replace(/\s*\*+\s*$/, '') || x.nicho || ''; }
 function _hdrFrase(b) { const x = _hdrB(b); return x.fraseTopo || x.tagline || ''; }
 // Vários selos por marca (um por linha de conteúdo). Texto: "Selo | Frase" por linha
 function _parseSelos(txt) {
   return String(txt || '').split(/\n/).map(l => l.trim()).filter(Boolean).map(l => {
     const [sl, ...fr] = l.split(/\s*[|·]\s*/);
-    return { selo: (sl || '').trim().slice(0, 24), frase: fr.join(' ').trim().slice(0, 24) };
-  }).filter(x => x.selo).slice(0, 8);
+    const raw = (sl || '').trim(), serie = /\*\s*$/.test(raw);
+    return { selo: raw.replace(/\s*\*+\s*$/, '').slice(0, 24), frase: fr.join(' ').trim().slice(0, 24), ...(serie ? { serie: true } : {}) };
+  }).filter(x => x.selo).slice(0, 20);
 }
-function _selosTxt(list) { return (Array.isArray(list) ? list : []).map(x => x.frase ? `${x.selo} | ${x.frase}` : x.selo).join('\n'); }
+function _selosTxt(list) { return (Array.isArray(list) ? list : []).map(x => (x.serie ? x.selo + ' *' : x.selo) + (x.frase ? ` | ${x.frase}` : '')).join('\n'); }
+
+// ── Tag do tema (editoria): pílula acima da headline da capa ──
+// Lista = Editoria principal + Editorias da Identidade Visual. Com * no fim = série (ganha "· Nome" do analisado).
+// S.tag = { nome, serie, sujeito } (null = sem tag; undefined = carrossel antigo, sem tag e com o selo no cabeçalho)
+const TAG_PILL = { size: 16, font: 7.5, padX: 8, ls: 1, radius: 3 }; // px da prévia (×3,375 no export)
+function _editorias(b) {
+  b = b || getBrand() || {};
+  const out = [], seen = new Set();
+  const add = (t, serie) => {
+    let x = String(t || '').trim(); if (/\*\s*$/.test(x)) serie = true;
+    x = x.replace(/\s*\*+\s*$/, '').trim().slice(0, 24);
+    const k = x.toLowerCase(); if (!x || seen.has(k)) return; seen.add(k); out.push({ nome: x, serie: !!serie });
+  };
+  add(b.seloCapa); (b.selos || []).forEach(x => add(x.selo, x.serie));
+  return out;
+}
+function _tagTexto(tag) {
+  if (!tag || !tag.nome) return '';
+  return (tag.serie && tag.sujeito ? `${tag.nome} · ${tag.sujeito}` : tag.nome).toUpperCase().slice(0, 34);
+}
+// Resposta da IA → S.tag. Nome da lista da marca vira o item da lista (mantém a série); nome novo vale como tag livre.
+function _tagNorm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }
+function _tagLimpa(x) { return String(x || '').replace(/["“”*#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24); }
+function _tagDaIA(nome, sujeito, b) {
+  const n = _tagLimpa(nome); if (!n) return null;
+  const m = _editorias(b).find(e => _tagNorm(e.nome) === _tagNorm(n));
+  if (!m) return { nome: n, serie: false, sujeito: '' };
+  return { nome: m.nome, serie: m.serie, sujeito: m.serie ? String(sujeito || '').trim().slice(0, 16) : '' };
+}
+function _tagOpcoesLimpas(list, tag) {
+  const seen = new Set([_tagNorm(tag && tag.nome)]);
+  return (Array.isArray(list) ? list : []).map(_tagLimpa).filter(x => { const k = _tagNorm(x); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
+}
+// Ao montar: usa o que veio do roteiro; roteiro antigo (sem editoria) pede uma sugestão à IA em segundo plano
+function _tagPalpite(b) {
+  if (S.roteiro && 'editoria' in S.roteiro) return _tagDaIA(S.roteiro.editoria, S.roteiro.editoria_sujeito, b);
+  setTimeout(() => sugerirTagIA(true), 0);
+  return null;
+}
+async function sugerirTagIA(auto) {
+  const btn = document.getElementById('tag-sug-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Pensando…'; }
+  try {
+    const ed = _editorias();
+    const prompt = `Dê nome à editoria de um carrossel do Instagram. Ela vai numa tag curta acima da manchete da capa.
+Tema: ${S.triagem?.tema_central || ''}
+Manchete: ${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}
+Objetivo: ${S.roteiro?.objetivo || ''}
+${_regraEditoria().replace(/^\n/, '')}
+
+Responda SOMENTE com JSON válido: {"editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
+    const data = extractJSON(await callClaude(prompt, 300, 2, 40000));
+    const tag = _tagDaIA(data.editoria, data.editoria_sujeito);
+    if (auto && (S.tagManual || S.tag)) { S.tagOpcoes = _tagOpcoesLimpas([data.editoria, ...(data.editoria_opcoes || [])], S.tag); }
+    else if (auto) { S.tag = tag; S.tagOpcoes = _tagOpcoesLimpas(data.editoria_opcoes, tag); }
+    else S.tagOpcoes = _tagOpcoesLimpas([data.editoria, ...(data.editoria_opcoes || [])], S.tag);
+    _refreshTagCapa();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = auto ? '✨ Sugerir com IA' : 'Não deu agora. Tentar de novo'; }
+  }
+}
+function _tagPillCores() {
+  const b = getBrand() || {}, bg = b.accent || b.primary || '#0071e3';
+  return { bg, fg: _headerPillText(bg) };
+}
+// Liga/desliga a pílula na capa dos templates com tagCapa (Editorial). Devolve true se o card é desse tipo.
+function _aplicarTagCapa(card) {
+  if (!card || !card.tagCapa) return false;
+  const txt = S.tag === undefined ? '' : _tagTexto(S.tag);
+  if (txt) card.kicker = { ...(card.kicker || {}), visible: true, text: txt, style: 'pill', size: TAG_PILL.size, weight: 700 };
+  else if (card.kicker && card.kicker.style === 'pill') card.kicker.visible = false;
+  return true;
+}
+function _tagPillHtml(card) {
+  const pc = _tagPillCores(), k = card.kicker, P = TAG_PILL;
+  return `<div data-field="kicker" data-drag="kicker" style="${_dragCss(card, 'kicker')}height:${k.size}px;line-height:0;text-align:${card.title.align};white-space:nowrap;flex-shrink:0;">`
+    + `<span style="display:inline-block;vertical-align:top;height:${k.size}px;line-height:${k.size}px;padding:0 ${P.padX}px;border-radius:${P.radius}px;background:${pc.bg};color:${pc.fg};`
+    + `font-family:${card.body.fontFamily || "'Roboto', sans-serif"};font-weight:700;font-size:${P.font}px;letter-spacing:${P.ls}px;">${_escHtml(k.text)}</span></div>`;
+}
+function setTagCarrossel(i) {
+  const ed = _editorias();
+  S.tag = i < 0 ? null : { nome: ed[i].nome, serie: ed[i].serie, sujeito: (S.tag && S.tag.sujeito) || '' };
+  S.tagManual = true; _refreshTagCapa();
+}
+function setTagSugestao(i) {
+  const n = (S.tagOpcoes || [])[i]; if (!n) return;
+  const antiga = S.tag && S.tag.nome;
+  S.tag = _tagDaIA(n); S.tagManual = true;
+  S.tagOpcoes = _tagOpcoesLimpas([...(S.tagOpcoes || []), antiga].filter(x => x !== n), S.tag); // a anterior volta para as sugestões
+  _refreshTagCapa();
+}
+function setTagLivre(v) {
+  const n = _tagLimpa(v);
+  S.tag = n ? _tagDaIA(n) : null; S.tagManual = true;
+  _refreshTagCapa(true);
+}
+function setTagSujeito(v) {
+  if (!S.tag) return;
+  S.tag.sujeito = String(v || '').trim().slice(0, 16);
+  _refreshTagCapa(true);
+}
+function _refreshTagCapa(keepSidebar) {
+  S.cards.forEach((c, k) => { if (_aplicarTagCapa(c)) { fitCardText(c); refreshCard(k); } });
+  if (!keepSidebar) renderCardSidebar();
+  try { autoSave(); } catch (e) {}
+}
 // Marca com o selo escolhido neste carrossel (S.selo). Sem escolha: selo principal da Identidade
 function _hdrB(b) {
   const sel = S.selo;
@@ -14749,6 +14908,7 @@ function getSessionSnapshot() {
     semana: S.semana || '',
     importado: !!S.importado,
     selo: S.selo || null,
+    ...(S.tag !== undefined ? { tag: S.tag, tagOpcoes: S.tagOpcoes || [] } : {}),
     brand: getAllBrands().find(b => b.id === _carrosselBrandId()) || getBrand(),
     brandId: _carrosselBrandId(),
     exportadoEm: S.exportadoEm || null,
@@ -15929,6 +16089,7 @@ function restoreSnap(snap, sessionId) {
     semana: snap.semana || '',
     importado: !!snap.importado,
     selo: snap.selo || null,
+    tag: snap.tag, tagOpcoes: snap.tagOpcoes || [], tagManual: true,
     exportadoEm: snap.exportadoEm || null,
     editadoEm: snap.editadoEm || null,
   });
