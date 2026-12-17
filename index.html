@@ -2910,7 +2910,7 @@ body.mob-ed-open { overflow:hidden; }
     <div class="history-header">
       <div class="history-title">Histórico</div>
       <button class="history-import" id="history-import-btn" style="display:none" onclick="document.getElementById('history-import-file').click()" title="Importar carrosséis de um arquivo JSON (admin)">Importar carrosséis</button>
-      <input type="file" id="history-import-file" accept=".json,application/json" style="display:none" onchange="importarCarrosseis(this)"/>
+      <input type="file" id="history-import-file" accept=".json,application/json,image/*" multiple style="display:none" onchange="importarCarrosseis(this)"/>
       <button class="history-close" onclick="closeHistory()">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -7872,6 +7872,29 @@ function inlineTreeToRuns(nodes, style, out = [], emph) {
 // MOTOR V2 — peças compartilhadas entre a prévia (HTML) e o export (canvas)
 // Todas as medidas em px do card de prévia (320×400); o export multiplica por SC.
 // ══════════════════════════════════════════════════════════════
+// Avatar + handle (estilo Instagram): mesmas medidas na prévia e no export (px do card 320×400)
+// D = diâmetro com o anel · ring = espessura do anel · fs = fonte do @ · badge = selo · gap = avatar→@ · bgap = @→selo · near = distância do título
+const AV = { D: 22, ring: 1.25, fs: 9.5, badge: 10, gap: 6, bgap: 3, near: 8 };
+// "Acima do título" num card com o texto ancorado embaixo (capa com foto): o avatar acompanha o título
+function _avAttached(card) {
+  const a = card.avatar || {};
+  return !!(a.visible && a.style !== 'profile' && a.placement === 'top' && !card.bg.boxMode && card.textAnchor === 'bottom' && card.title && card.title.text);
+}
+function _avTextColor(card) {
+  const m = card.avatar.colorMode || 'auto';
+  return m === 'light' ? '#ffffff' : m === 'dark' ? '#141210' : cardBgIsDark(card) ? '#ffffff' : '#141210';
+}
+function _avRowHtml(card, bv) {
+  const initials = (bv.handle||'S').replace('@','').slice(0,2).toUpperCase();
+  return `<div style="width:${AV.D}px;height:${AV.D}px;box-sizing:border-box;border-radius:50%;background:conic-gradient(from 30deg,#5f46d2,#cd3b72,#e33960,#f59756,#fec053,#5f46d2);padding:${AV.ring}px;flex-shrink:0;">
+        <div style="width:100%;height:100%;border-radius:50%;background:${bv.primary||'#141210'};display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          ${bv.avatarImg ? `<img src="${bv.avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;"/>` : `<span style="font:700 ${(AV.D/2 - AV.ring)*0.65}px 'Poppins',sans-serif;color:#fff;">${initials}</span>`}
+        </div>
+      </div>
+      <span style="font:400 ${AV.fs}px/normal 'Roboto',sans-serif;color:${_avTextColor(card)};margin-left:${AV.gap}px;white-space:nowrap;">${_escHtml(bv.handle||'@handle')}</span>
+      <span style="width:${AV.badge}px;height:${AV.badge}px;margin-left:${AV.bgap}px;flex-shrink:0;display:block;">${VERIFIED_SVG.replace('<svg ', `<svg width="${AV.badge}" height="${AV.badge}" style="display:block" `)}</span>`;
+}
+
 const SAFE_MARGIN = 19.2; // 6% de 320 — margem de segurança de texto e boxes
 
 function _padX(card) { return card.padX != null ? card.padX : 20; }
@@ -7888,7 +7911,7 @@ function _textTopPx(card) {
 function _textBottomPx(card) {
   const hasFooter = (card.footer ? card.footer.visible : card.pageNum?.visible) && (card.footer?.template || 'numeric') !== 'none';
   if (card.cta.visible) return 70;
-  if (card.avatar.visible && card.avatar.placement === 'bottom') return 80;
+  if (card.avatar.visible && card.avatar.placement === 'bottom') return card.avatar.style === 'profile' ? 80 : 20 + AV.D + 14;
   return hasFooter ? 28 : 20;
 }
 
@@ -8374,28 +8397,15 @@ function renderCardHtml(card, idx, total) {
     </div>`;
   }
 
-  // Layer: avatar + handle
-  if (card.avatar.visible && card.avatar.style !== 'profile') {
+  // Layer: avatar + handle (fora do bloco de texto; "acima do título" na capa com texto embaixo vai dentro do bloco)
+  if (card.avatar.visible && card.avatar.style !== 'profile' && !_avAttached(card)) {
     const bv = getBrand();
-    const initials = (bv.handle||'S').replace('@','').slice(0,2).toUpperCase();
     const avPlacement = card.avatar.placement || 'bottom';
-    const avTop = avPlacement === 'top' ? (card.header.visible ? '44px' : '12px') : 'auto';
-    const avBottom = avPlacement === 'bottom' ? (card.cta.visible?'80px':'20px') : 'auto';
+    const avPos = avPlacement === 'top' ? `top:${card.header.visible ? 44 : 12}px;` : `bottom:${card.cta.visible ? 80 : 20}px;`;
     const avOX = card.avatar.offsetX || 0;
     const avOY = card.avatar.offsetY || 0;
-    // Instagram gradient ring
-    layers += `<div data-drag="avatar" style="position:absolute;top:${avTop};bottom:${avBottom};left:20px;right:20px;z-index:6;display:flex;align-items:center;gap:7px;transform:translate(${avOX}px,${avOY}px);${_dragCss(card, 'avatar')}">
-      <div style="width:32px;height:32px;border-radius:50%;background:conic-gradient(from 30deg,#5f46d2,#cd3b72,#e33960,#f59756,#fec053,#5f46d2);padding:1.5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
-        <div style="width:28px;height:28px;border-radius:50%;background:${bv.primary||'#141210'};display:flex;align-items:center;justify-content:center;overflow:hidden;">
-          ${bv.avatarImg ? `<img src="${bv.avatarImg}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>` : `<span style="font-family:'Roboto',sans-serif;font-size:0.58rem;font-weight:400;color:#fff;">${initials}</span>`}
-        </div>
-      </div>
-      <div>
-        <div style="display:flex;align-items:center;gap:3px;">
-          <span style="font-family:'Roboto',sans-serif;font-weight:400;font-size:0.68rem;color:${(()=>{const m=card.avatar.colorMode||'auto';return m==='light'?'#ffffff':m==='dark'?'#141210':cardBgIsDark(card)?'#ffffff':'#141210';})()};">${bv.handle||'@handle'}</span>
-          <svg width="12" height="12" viewBox="0 0 25.06 25.06" fill="none" style="flex-shrink:0;vertical-align:middle;display:inline-block;"><path d="M24.24,11.89l-1.12-.76c-.42-.28-.52-.85-.22-1.26l.79-1.09c.83-1.15.36-2.21-1.05-2.36l-1.34-.14c-.5-.05-.86-.51-.79-1.01l.19-1.34c.2-1.41-.72-2.12-2.03-1.59l-.71.28c-.49.2-1.04-.07-1.19-.58l-.21-.73c-.39-1.36-1.52-1.65-2.5-.62l-.94.97c-.35.36-.93.36-1.28,0l-.94-.97c-.99-1.02-2.11-.74-2.5.62l-.37,1.3c-.14.48-.65.75-1.13.6l-1.28-.42c-1.35-.44-2.21.34-1.92,1.73l.28,1.32c.1.49-.22.97-.71,1.06l-1.33.23c-1.4.25-1.8,1.34-.88,2.43l.87,1.03c.32.38.26.96-.13,1.27l-1.06.83c-1.12.87-.96,2.02.36,2.56l1.25.51c.47.19.68.73.48,1.18l-.55,1.23c-.58,1.3.11,2.24,1.52,2.09l1.34-.14c.5-.05.94.32.98.82l.09,1.35c.1,1.42,1.14,1.93,2.32,1.13l1.12-.76c.42-.28.98-.16,1.25.27l.72,1.15c.75,1.2,1.91,1.16,2.58-.09l.63-1.19c.24-.44.79-.6,1.23-.35l1.17.68c1.23.71,2.24.13,2.24-1.29v-1.35c0-.5.42-.9.92-.89l1.35.05c1.42.05,2.03-.94,1.37-2.19l-.63-1.19c-.24-.44-.06-.99.39-1.21l1.21-.59c1.28-.62,1.36-1.78.18-2.57Z" fill="#0096fb"/><path d="M11.65,17.57c-.29,0-.58-.12-.78-.32l-4.22-4.22c-.43-.43-.43-1.13,0-1.57.43-.43,1.13-.43,1.57,0l2.81,2.81c.35.35.91.35,1.26,0l4.85-4.85c.43-.43,1.13-.43,1.57,0,.43.43.43,1.13,0,1.57l-6.26,6.26c-.21.21-.49.32-.78.32Z" fill="#fff"/></svg>
-        </div>
-      </div>
+    layers += `<div data-drag="avatar" style="position:absolute;${avPos}left:${_padX(card)}px;right:${_padX(card)}px;height:${AV.D}px;z-index:6;display:flex;align-items:center;transform:translate(${avOX}px,${avOY}px);${_dragCss(card, 'avatar')}">
+      ${_avRowHtml(card, bv)}
     </div>`;
   }
 
@@ -8424,8 +8434,14 @@ function renderCardHtml(card, idx, total) {
   let bodyHtml = parseInlineMarkers(card.body.text || '');
 
   const kickerHtml = (_kickerOn(card) && !card.bg.boxMode) ? `<div data-field="kicker" data-drag="kicker" style="${_dragCss(card, 'kicker')}font-family:${card.kicker.fontFamily || card.title.fontFamily};font-weight:${card.kicker.weight || 900};font-size:${card.kicker.size}px;line-height:1;color:${card.kicker.color || card.title.color};text-align:${card.title.align};white-space:nowrap;letter-spacing:-0.02em;">${_escHtml(card.kicker.text)}</div>` : '';
+  // Avatar colado acima do título: item de altura zero (não mexe no bloco), o avatar fica ${AV.near}px acima
+  const avAttHtml = _avAttached(card) ? `<div style="height:0;margin-bottom:-6px;position:relative;flex-shrink:0;">
+      <div data-drag="avatar" style="position:absolute;left:0;right:0;bottom:${AV.near}px;height:${AV.D}px;display:flex;align-items:center;justify-content:${{ center: 'center', right: 'flex-end' }[card.title.align] || 'flex-start'};transform:translate(${card.avatar.offsetX || 0}px,${card.avatar.offsetY || 0}px);${_dragCss(card, 'avatar')}">
+        ${_avRowHtml(card, getBrand())}
+      </div>
+    </div>` : '';
   layers += `<div style="position:absolute;top:${textTop};left:${padX}px;right:${padX}px;bottom:${textBottom};z-index:6;display:flex;flex-direction:column;justify-content:${justify};gap:6px;transform:translate(${titleOffX}px,${titleOffY}px);">
-    ${kickerHtml}
+    ${avAttHtml}${kickerHtml}
     <div contenteditable="${_editAttr()}" spellcheck="false"
       data-field="title" data-idx="${idx}" data-drag="title"
       onblur="updateCardText(${idx},'title',this)"
@@ -11272,7 +11288,8 @@ function setCardBodyAlign(idx, align) { S.cards[idx].body.align = align; refresh
 
 // Component controls
 function toggleHeader(idx) { S.cards[idx].header.visible = !S.cards[idx].header.visible; refreshCard(idx); renderCardSidebar(); }
-function toggleAvatar(idx) { S.cards[idx].avatar.visible = !S.cards[idx].avatar.visible; refreshCard(idx); renderCardSidebar(); }
+function _avDragClear(c) { if (c && c.drag && c.drag.avatar) { delete c.drag.avatar; if (!Object.keys(c.drag).length) delete c.drag; } }
+function toggleAvatar(idx) { const c = S.cards[idx]; c.avatar.visible = !c.avatar.visible; if (c.avatar.visible) _avDragClear(c); refreshCard(idx); renderCardSidebar(); }
 function setAvatarColorMode(idx, mode) { S.cards[idx].avatar.colorMode = mode; refreshCard(idx); renderCardSidebar(); }
 
 // ── SIDEBAR ACCORDION ──
@@ -11672,7 +11689,7 @@ function applyColorMarker(textareaId, color) {
   }
   ta.dispatchEvent(new Event('input'));
 }
-function setAvatarPlacement(idx, placement) { S.cards[idx].avatar.placement = placement; refreshCard(idx); renderCardSidebar(); }
+function setAvatarPlacement(idx, placement) { const c = S.cards[idx]; c.avatar.placement = placement; _avDragClear(c); refreshCard(idx); renderCardSidebar(); }
 function setAvatarOffsetX(idx, v) { if (!S.cards[idx]) return; S.cards[idx].avatar.offsetX = parseInt(v); refreshCard(idx); }
 function setAvatarOffsetY(idx, v) { if (!S.cards[idx]) return; S.cards[idx].avatar.offsetY = parseInt(v); refreshCard(idx); }
 
@@ -13175,105 +13192,53 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
     ctx.restore();
   }
 
-  // ── Layer 5: Avatar + handle ──
-  // Preview: circle 19px radius, placed bottom-left or top-left
-  if (card.avatar.visible && card.avatar.style !== 'profile') {
-    const avR   = Math.round(14 * SC); // reduced from 18.5 — matches new preview 28px radius
-    const avPad = Math.round(20 * SC);
-    const avPlac = card.avatar.placement || 'bottom';
-    const avOX  = (card.avatar.offsetX || 0) * SC;
-    const avOY  = (card.avatar.offsetY || 0) * SC;
-
-    // Y position
-    const ctaRowH   = card.cta.visible ? Math.round(58 * SC) : 0; // 38px btn + 20px pad
-    const hdrHeight = card.header.visible ? Math.round(28 * SC) : Math.round(12 * SC);
+  // ── Layer 5: Avatar + handle ── (medidas em AV, iguais à prévia)
+  // Desenha a linha [anel+foto] [@handle] [selo] com o centro vertical em cyPx e a borda esquerda em leftPx (px do card)
+  async function drawAvatarRow(leftPx, cyPx) {
+    const R = AV.D / 2 * SC, rIn = (AV.D / 2 - AV.ring) * SC;
+    const cx = leftPx * SC + R, cy = cyPx * SC;
+    ctx.save();
+    // Anel: igual ao conic-gradient(from 30deg) do CSS (0° do CSS = topo; no canvas 0 = direita)
+    let ringFill;
+    if (ctx.createConicGradient) {
+      ringFill = ctx.createConicGradient((30 - 90) * Math.PI / 180, cx, cy);
+      ['#5f46d2','#cd3b72','#e33960','#f59756','#fec053','#5f46d2'].forEach((c, i) => ringFill.addColorStop(i / 5, c));
+    } else ringFill = '#e33960';
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = ringFill; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, rIn, 0, Math.PI * 2); ctx.fillStyle = b.primary || '#141210'; ctx.fill();
+    if (b.avatarImg) { try { await drawCircleImage(ctx, b.avatarImg, cx, cy, rIn); } catch(e) {} }
+    else {
+      ctx.fillStyle = '#ffffff'; ctx.font = `700 ${rIn * 0.65}px 'Poppins', sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText((b.handle||'S').replace('@','').slice(0,2).toUpperCase(), cx, cy);
+    }
+    // @handle: mesma linha de base do CSS (caixa da linha centralizada na altura do avatar)
+    const handle = b.handle || '@handle';
+    ctx.font = `400 ${AV.fs * SC}px 'Roboto', sans-serif`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const m = ctx.measureText(handle);
+    const asc = m.fontBoundingBoxAscent != null ? m.fontBoundingBoxAscent : AV.fs * SC * 0.93;
+    const desc = m.fontBoundingBoxDescent != null ? m.fontBoundingBoxDescent : AV.fs * SC * 0.24;
+    const hx = cx + R + AV.gap * SC;
+    ctx.fillStyle = _avTextColor(card);
+    ctx.fillText(handle, hx, cy - (asc + desc) / 2 + asc);
+    const vb = await _getVerifiedImg();
+    if (vb) ctx.drawImage(vb, hx + m.width + AV.bgap * SC, cy - AV.badge / 2 * SC, AV.badge * SC, AV.badge * SC);
+    ctx.restore();
+  }
+  // Largura da linha do avatar (para centralizar junto com o título)
+  function avatarRowW() {
+    ctx.save(); ctx.font = `400 ${AV.fs * SC}px 'Roboto', sans-serif`;
+    const w = ctx.measureText(b.handle || '@handle').width / SC; ctx.restore();
+    return AV.D + AV.gap + w + AV.bgap + AV.badge;
+  }
+  const avOXp = card.avatar.offsetX || 0, avOYp = card.avatar.offsetY || 0;
+  if (card.avatar.visible && card.avatar.style !== 'profile' && !_avAttached(card)) {
     const dA2 = _dragOff(card, 'avatar');
-    let avX = avPad + avR + avOX + dA2.x * SC;
-    let avY = (avPlac === 'top'
-      ? hdrHeight + avR + avOY
-      : EXH - ctaRowH - Math.round(20 * SC) - avR + avOY) + dA2.y * SC;
-
-    // Instagram gradient ring (purple→red→orange→yellow)
-    ctx.save();
-    const ringR = avR + Math.round(2.5 * SC);
-    const ringGrad = ctx.createConicGradient
-      ? ctx.createConicGradient(Math.PI * 30/180, avX, avY)
-      : null;
-    if (ringGrad) {
-      ringGrad.addColorStop(0,    '#5f46d2');
-      ringGrad.addColorStop(0.25, '#cd3b72');
-      ringGrad.addColorStop(0.4,  '#e33960');
-      ringGrad.addColorStop(0.65, '#f59756');
-      ringGrad.addColorStop(0.9,  '#fec053');
-      ringGrad.addColorStop(1,    '#5f46d2');
-      ctx.beginPath();
-      ctx.arc(avX, avY, ringR, 0, Math.PI*2);
-      ctx.strokeStyle = ringGrad;
-      ctx.lineWidth = Math.round(2 * SC);
-      ctx.stroke();
-    } else {
-      // Fallback: simple gradient approximation
-      const rg = ctx.createLinearGradient(avX - ringR, avY, avX + ringR, avY);
-      rg.addColorStop(0, '#5f46d2'); rg.addColorStop(0.5, '#e33960'); rg.addColorStop(1, '#fec053');
-      ctx.beginPath(); ctx.arc(avX, avY, ringR, 0, Math.PI*2);
-      ctx.strokeStyle = rg; ctx.lineWidth = Math.round(4 * SC); ctx.stroke();
-    }
-    ctx.restore();
-
-    // Circle fill
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(avX, avY, avR, 0, Math.PI*2);
-    ctx.fillStyle = b.primary || '#0071e3';
-    ctx.fill();
-    if (b.avatarImg) {
-      try { await drawCircleImage(ctx, b.avatarImg, avX, avY, avR); } catch(e) {}
-    } else {
-      const ini = (b.handle||'S').replace('@','').slice(0,2).toUpperCase();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `700 ${Math.round(avR * 0.65)}px 'Poppins', sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(ini, avX, avY);
-    }
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.restore();
-
-    // Instagram verified badge — drawn as SVG path on canvas
-    // Badge sits inline to the right of handle text, not on avatar circle
-    // We'll draw it after the handle text below
-
-    // Handle text + Instagram badge inline
-    const hFS2  = Math.round(10.5 * SC); // Roboto regular, smaller than before
-    const hX    = avX + avR + Math.round(7 * SC);
-    const handleY = avY - Math.round(2 * SC);
-    ctx.save();
-    ctx.font = `400 ${hFS2}px 'Roboto', sans-serif`;
-    // Avatar colorMode: 'light'=white, 'dark'=dark, 'auto'=based on bg
-    const avColorMode = card.avatar.colorMode || 'auto';
-    const avTextColor = avColorMode === 'light' ? '#ffffff'
-      : avColorMode === 'dark' ? '#141210'
-      : cardBgIsDark(card) ? '#ffffff' : '#141210';
-    ctx.fillStyle = avTextColor;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(b.handle || '@handle', hX, handleY);
-    // Draw Instagram badge inline after handle text
-    const handleW = ctx.measureText(b.handle || '@handle').width;
-    const badgeSize = Math.round(10 * SC);
-    const badgeX = hX + handleW + Math.round(3 * SC);
-    const badgeY = handleY - badgeSize / 2;
-    // Draw badge using an Image with the SVG data URL
-    const badgeSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25.06 25.06"><path d="M24.24,11.89l-1.12-.76c-.42-.28-.52-.85-.22-1.26l.79-1.09c.83-1.15.36-2.21-1.05-2.36l-1.34-.14c-.5-.05-.86-.51-.79-1.01l.19-1.34c.2-1.41-.72-2.12-2.03-1.59l-.71.28c-.49.2-1.04-.07-1.19-.58l-.21-.73c-.39-1.36-1.52-1.65-2.5-.62l-.94.97c-.35.36-.93.36-1.28,0l-.94-.97c-.99-1.02-2.11-.74-2.5.62l-.37,1.3c-.14.48-.65.75-1.13.6l-1.28-.42c-1.35-.44-2.21.34-1.92,1.73l.28,1.32c.1.49-.22.97-.71,1.06l-1.33.23c-1.4.25-1.8,1.34-.88,2.43l.87,1.03c.32.38.26.96-.13,1.27l-1.06.83c-1.12.87-.96,2.02.36,2.56l1.25.51c.47.19.68.73.48,1.18l-.55,1.23c-.58,1.3.11,2.24,1.52,2.09l1.34-.14c.5-.05.94.32.98.82l.09,1.35c.1,1.42,1.14,1.93,2.32,1.13l1.12-.76c.42-.28.98-.16,1.25.27l.72,1.15c.75,1.2,1.91,1.16,2.58-.09l.63-1.19c.24-.44.79-.6,1.23-.35l1.17.68c1.23.71,2.24.13,2.24-1.29v-1.35c0-.5.42-.9.92-.89l1.35.05c1.42.05,2.03-.94,1.37-2.19l-.63-1.19c-.24-.44-.06-.99.39-1.21l1.21-.59c1.28-.62,1.36-1.78.18-2.57Z" fill="#0096fb"/><path d="M11.65,17.57c-.29,0-.58-.12-.78-.32l-4.22-4.22c-.43-.43-.43-1.13,0-1.57.43-.43,1.13-.43,1.57,0l2.81,2.81c.35.35.91.35,1.26,0l4.85-4.85c.43-.43,1.13-.43,1.57,0,.43.43.43,1.13,0,1.57l-6.26,6.26c-.21.21-.49.32-.78.32Z" fill="#fff"/></svg>`;
-    const badgeUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(badgeSVG)));
-    await new Promise(res => {
-      const bi = new Image();
-      bi.onload = () => { ctx.drawImage(bi, badgeX, badgeY, badgeSize, badgeSize); res(); };
-      bi.onerror = res;
-      bi.src = badgeUrl;
-    });
-    ctx.textBaseline = 'alphabetic';
-    ctx.restore();
+    const topPx = (card.avatar.placement || 'bottom') === 'top'
+      ? (card.header.visible ? 44 : 12)
+      : EXH / SC - (card.cta.visible ? 80 : 20) - AV.D;
+    await drawAvatarRow(_padX(card) + avOXp + dA2.x, topPx + AV.D / 2 + avOYp + dA2.y);
   }
 
   // ── Layer 6: Text (title + body) ──
@@ -13370,6 +13335,12 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
       ctx.fillText(card.kicker.text, kx + dK.x * SC, blockTop + tOffY + baselineIn(kStyle, kFS, 1.0) + dK.y * SC);
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
       ctx.restore();
+    }
+    if (_avAttached(card)) {
+      const dA3 = _dragOff(card, 'avatar');
+      const rowW = avatarRowW(), padXp = _padX(card);
+      const leftPx = tAlign === 'center' ? (EXW / SC - rowW) / 2 : tAlign === 'right' ? EXW / SC - padXp - rowW : padXp;
+      await drawAvatarRow(leftPx + tOffX / SC + avOXp + dA3.x, (blockTop + tOffY) / SC - AV.near - AV.D / 2 + avOYp + dA3.y);
     }
     const tBase = baselineIn(tBlockStyle, tFS, 1.1);
     let y = blockTop + kickerBlockH + tOffY + tBase;
@@ -15314,7 +15285,43 @@ function _validarImport(c) {
   if (c.semana && !/^\d{4}-W\d{2}$/.test(c.semana)) return `semana "${c.semana}" fora do padrão (use 2026-W47)`;
   return '';
 }
-async function _importarUm(c, brand) {
+// Imagem pronta no import (só admin): "imagem_arquivo" é uma data URL ou o nome de uma imagem escolhida junto com o JSON.
+// Reduz só até cobrir o card 1080×1350 (sem ampliar) e grava em JPEG.
+function _carregarImagemImport(ref, arquivos) {
+  return new Promise((resolve, reject) => {
+    ref = String(ref || '').trim();
+    let src = ref, blobUrl = null;
+    if (!/^data:image\//i.test(ref)) {
+      const nome = _normNome(ref.split(/[\\/]/).pop());
+      const f = (arquivos || []).find(x => _normNome(x.name) === nome);
+      if (!f) return reject(new Error(`a imagem "${ref.slice(0, 80)}" não foi escolhida junto com o JSON`));
+      src = blobUrl = URL.createObjectURL(f);
+    }
+    const img = new Image();
+    img.onerror = () => { if (blobUrl) URL.revokeObjectURL(blobUrl); reject(new Error(`não consegui abrir a imagem "${ref.slice(0, 40)}"`)); };
+    img.onload = () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const k = Math.min(1, Math.max(1080 / w, 1350 / h));
+      const cvs = document.createElement('canvas');
+      cvs.width = Math.round(w * k); cvs.height = Math.round(h * k);
+      const ctx = cvs.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cvs.width, cvs.height); // PNG transparente não vira preto no JPEG
+      ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
+      resolve({ src: cvs.toDataURL('image/jpeg', 0.86), w: cvs.width, h: cvs.height, cvs });
+    };
+    img.src = src;
+  });
+}
+// Mesmo resultado do upload manual (applyImageFileToCardBg): foto de fundo em "cover", ou no box quando o card usa box
+function _fotoNoCardImport(card, foto) {
+  Object.assign(card.bg, { imageSrc: foto.src, imageMime: 'image/jpeg', type: 'image', imgNaturalW: foto.w, imgNaturalH: foto.h,
+    imageScale: 1, imageX: 0, imageY: 0, boxImgX: 0, boxImgY: 0, imageMode: card.bg.imageMode || 'cover' });
+  _photoIntoBox(card);
+  if (!card.bg.boxMode) { card.bg.photoLum = _photoLum(foto.cvs, card.textAnchor); _shadeFullPhoto(card); }
+  delete card.dicaImagem;
+}
+async function _importarUm(c, brand, arquivos = [], avisos = []) {
   setActiveBrandId(brand.id);
   activeSessionId = null;
   const provas = [];
@@ -15327,7 +15334,7 @@ async function _importarUm(c, brand) {
       provas.push({ id: letra, manchete_pt: p.manchete || '', dado: p.dado || '', origem: p.fonte || '', fonte_veiculo: p.veiculo || p.fonte || '',
         fonte_titulo: p.titulo_original || p.manchete || '', fonte_url: p.url || '', fonte_data: p.data || '', ponto: p.ponto || '', card: box, uso: box ? 'card' : 'texto' });
     }
-    return { virada: cd.titulo || '', papel: cd.imagem ? 'virada' : 'desenvolvimento',
+    return { virada: cd.titulo || '', papel: (cd.imagem || cd.imagem_arquivo) ? 'virada' : 'desenvolvimento',
       paragrafos: [{ destaque: '', manchete: cd.manchete || '', texto: cd.texto || '', prova: letra }] };
   });
   const f = c.fechamento || {};
@@ -15343,7 +15350,7 @@ async function _importarUm(c, brand) {
     profundidade: 'padrao', cardCount: 'auto', roteiroCompleto: null, selectedTemplate: tplId,
     roteiro: { objetivo: '', razao_viral: '', blocos, conclusao: f.titulo || '', fechamento: f.texto || '', cta: f.cta || '', credito: '' },
     sources: fontes, postDescricao: c.descricao || '', postComentario: c.primeiro_comentario || '',
-    semana: c.semana || _semanaISO(), importado: true, cards: [], activeCardIdx: 0,
+    semana: c.semana || _semanaISO(), importado: true, cards: [], cardImages: {}, activeCardIdx: 0,
     selo: _seloPorTexto(brand, c.selo, c.frase_topo),
   });
   _syncProofSources();
@@ -15358,6 +15365,13 @@ async function _importarUm(c, brand) {
   if (c.capa.imagem) { S.cards[0].dicaImagem = c.capa.imagem; guia.push({ card: 1, titulo: _plainText(c.capa.titulo), descricao: c.capa.imagem }); }
   c.cards.forEach((cd, i) => { if (cd.imagem && S.cards[i + 1]) { S.cards[i + 1].dicaImagem = cd.imagem; guia.push({ card: i + 2, titulo: _plainText(cd.titulo || ''), descricao: cd.imagem }); } });
   S.imageGuide = guia;
+  // Imagens prontas: capa.imagem_arquivo, cards[].imagem_arquivo e fechamento.imagem_arquivo
+  const fotos = [[0, c.capa.imagem_arquivo], ...c.cards.map((cd, i) => [i + 1, cd.imagem_arquivo]), [S.cards.length - 1, f.imagem_arquivo]]
+    .filter(([i, ref]) => ref && S.cards[i]);
+  for (const [i, ref] of fotos) {
+    try { _fotoNoCardImport(S.cards[i], await _carregarImagemImport(ref, arquivos)); }
+    catch (e) { avisos.push(`card ${i + 1}: ${e.message}`); }
+  }
   const snap = getSessionSnapshot();
   const res = await fetch(BACKEND_URL + '/api/history', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getAuthToken() },
@@ -15366,13 +15380,30 @@ async function _importarUm(c, brand) {
   const d = await res.json().catch(() => ({}));
   if (!res.ok || !d.id) throw new Error(d.message || d.error || 'o servidor não salvou');
   _histMetaSet(d.id, { brandId: brand.id, brandName: brand.name, semana: S.semana, importado: true });
+  // As fotos vão na rota de mídia (o histórico guarda só o texto). Espera o envio para não perder nada no reset.
+  const cardBgImages = {};
+  S.cards.forEach((x, i) => { if (x.bg && x.bg.imageSrc) cardBgImages[i] = { src: x.bg.imageSrc, mime: x.bg.imageMime }; });
+  if (Object.keys(cardBgImages).length) {
+    const media = JSON.stringify({ cardImages: {}, cardBgImages });
+    const rm = await fetch(BACKEND_URL + '/api/history/' + d.id + '/media', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getAuthToken() }, body: media,
+    }).catch(() => null);
+    if (rm && rm.ok) _cloudImgSent[d.id] = media;
+    else avisos.push(`as imagens não subiram para o servidor (${rm ? 'erro ' + rm.status : 'sem conexão'}); ficaram só neste navegador`);
+    await saveImagesToStorage(d.id); // cópia local (IndexedDB) para abrir na hora
+  }
   return d.id;
 }
 async function importarCarrosseis(input) {
-  const file = input.files && input.files[0];
+  const todos = [...(input.files || [])];
   input.value = '';
-  if (!file) return;
+  if (!todos.length) return;
   if (!_isAdminUser()) { alert('Importar carrosséis é só para administradores.'); return; }
+  // Pode escolher o JSON junto com as imagens que ele cita em "imagem_arquivo"
+  const jsons = todos.filter(f => /\.json$/i.test(f.name) || f.type === 'application/json');
+  const arquivos = todos.filter(f => !jsons.includes(f));
+  if (jsons.length !== 1) { alert(jsons.length ? 'Escolha só um arquivo .json por vez (as imagens podem ir junto).' : 'Escolha o arquivo .json dos carrosséis (as imagens podem ir junto).'); return; }
+  const file = jsons[0];
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { alert('Esse arquivo não é um JSON válido: ' + e.message); return; }
   const lista = Array.isArray(data) ? data : (data.carrosseis || []);
@@ -15391,7 +15422,8 @@ async function importarCarrosseis(input) {
       const brand = _acharMarca(c);
       if (!brand) { recusados.push(`"${nome}": a marca "${c.marca || c.brandId || '(sem marca)'}" não está cadastrada. Cadastre a marca ou corrija o nome no arquivo.`); continue; }
       showLoading(`Importando ${k + 1} de ${lista.length}: ${nome.slice(0, 60)}`);
-      try { await _importarUm(c, brand); feitos.push(`"${nome}" (${brand.name}, ${_semanaLabel(S.semana)})`); }
+      const avisos = [];
+      try { await _importarUm(c, brand, arquivos, avisos); feitos.push(`"${nome}" (${brand.name}, ${_semanaLabel(S.semana)})${avisos.length ? '\n   atenção: ' + avisos.join('; ') : ''}`); }
       catch (e) { recusados.push(`"${nome}": ${e.message}`); }
     }
   } finally {
@@ -15624,7 +15656,7 @@ function showHistoryList() {
     <div class="history-header">
       <div class="history-title">Histórico</div>
       <button class="history-import" id="history-import-btn" style="display:none" onclick="document.getElementById('history-import-file').click()" title="Importar carrosséis de um arquivo JSON (admin)">Importar carrosséis</button>
-      <input type="file" id="history-import-file" accept=".json,application/json" style="display:none" onchange="importarCarrosseis(this)"/>
+      <input type="file" id="history-import-file" accept=".json,application/json,image/*" multiple style="display:none" onchange="importarCarrosseis(this)"/>
       <button class="history-close" onclick="closeHistory()">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
