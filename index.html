@@ -5497,6 +5497,21 @@ function _reuseRoteiro() {
 }
 
 // ── ETAPA 2 — HEADLINES ──
+// Contagem de títulos: a IA somava um a mais ("tetra" do insumo virava "penta")
+const REGRA_CONTAGEM = 'CONTAGENS: copie do material quantos títulos, vitórias, anos ou edições são. "Tetracampeão" já inclui a conquista mais recente: não some mais uma. Se o material diz tetra, nunca escreva penta. Antes da conquista mais recente, a pessoa tinha uma a menos.';
+const _CAMPEAO = ['bi', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'enea', 'deca'];
+const _CAMPEAO_RE = /(?<![\p{L}])(bi|tri|tetra|penta|hexa|hepta|octa|enea|deca)(?:-?campe\p{L}*)?(?![\p{L}])/giu;
+// Devolve as palavras que passam do maior título citado no material ("penta" quando o material só fala em tetra)
+function _titulosAMais(texto) {
+  const base = [S.insumoFinal || S.insumo || '', _provasList().map(p => `${p.manchete_pt} ${p.dado}`).join(' '),
+    (S.sources || []).map(x => `${x.titulo || ''} ${x.resumo || ''}`).join(' ')].join(' ');
+  const nivel = m => _CAMPEAO.indexOf(m[1].toLowerCase());
+  const doMaterial = [...base.matchAll(_CAMPEAO_RE)].map(nivel);
+  if (!doMaterial.length) return [];
+  const max = Math.max(...doMaterial);
+  return [...new Set([..._plainText(texto || '').matchAll(_CAMPEAO_RE)].filter(m => nivel(m) > max).map(m => m[0]))];
+}
+
 async function runHeadlines() {
   document.getElementById('primary-btn').disabled = true;
   startStepLoading({ etapa: 1, total: 1, label: 'Criando 10 headlines', modo: 'headlines', estSeg: 14 });
@@ -5511,6 +5526,7 @@ REGRAS: 2 linhas. Linha 1: termina "?" ou ":". Linha 2: termina "." ou "!". Natu
 CASO CONCRETO: se o insumo traz uma notícia ou um caso com nome (marca, empresa, pessoa, evento), TODAS as headlines citam o caso pelo nome na linha 1 ou na linha 2 (ex.: "A Caixa pagou R$ 3,5 milhões por um logo?"). O tema geral entra através do caso.
 VERDADE: só afirme como fato o que está no insumo ou nos FATOS CONFIRMADOS abaixo (o que aconteceu, números, prazos, resultado, reação do público). O que não estiver lá vira pergunta ("O atendimento mudou junto com o logo?") ou leitura assumida como opinião ("Logo novo sem mudança real é só maquiagem."), nunca fato. Proibido inventar reação ("virou meme", "gerou revolta"), prazo ("em 48 horas"), número ou desfecho ("o rebranding falhou").
 CAPA QUE PUXA A HISTÓRIA: pelo menos 4 das 10 juntam um fato, uma pergunta que só o carrossel responde e uma pessoa com quem quem lê se reconhece (ex.: "Medina passou um ano sem competir:" / "por que esse ano ajuda a explicar o tetra.").
+${REGRA_CONTAGEM}
 FATOS CONFIRMADOS: ${[...(t.evidencias || []), ...((S.sources || []).map(f => f.titulo).filter(Boolean))].slice(0, 10).map(x => String(x).replace(/\s+/g, ' ').slice(0, 220)).join(' | ') || 'só o insumo'}${_regrasMarca()}
 
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
@@ -5534,7 +5550,8 @@ function _marcarHeadlinesSemFonte() {
   const corpus = _corpusRevisao();
   (S.headlines || []).forEach(h => {
     const nums = _numerosSemProva(`${h.l1 || ''} ${h.l2 || ''}`, corpus);
-    h.alerta = nums.length ? `${nums.join(', ')}: número que não aparece nas fontes pesquisadas. Confira antes de usar.` : '';
+    const tit = _titulosAMais(`${h.l1 || ''} ${h.l2 || ''}`);
+    h.alerta = tit.length ? `“${tit.join(', ')}” não bate com o seu material. Confira antes de usar.` : nums.length ? `${nums.join(', ')}: número que não aparece nas fontes pesquisadas. Confira antes de usar.` : '';
   });
 }
 
@@ -5578,12 +5595,12 @@ Fricção: ${t.friccao_central}
 Evidências da triagem: ${(t.evidencias || []).join(' | ')}
 Insumo: ${(S.insumoFinal || S.insumo || '').substring(0, 2500)}
 
-Cada campo com 2 a 4 frases, específicas: use nomes, datas e números presentes no material. NUNCA invente dados.
+Cada campo com 2 a 4 frases, específicas: use nomes, datas e números presentes no material. NUNCA invente dados. ${REGRA_CONTAGEM}
 - hook: a cena ou tensão concreta que abre a história (se o insumo traz um caso com nome, o hook é o caso)
 - mecanismo: por que isso acontece (a explicação causal)
 - aplicacao: a consequência ampla e real; por que isso importa para quem lê
 - direcao: o ARCO do carrossel em 4 a 6 movimentos, em que ordem a história será contada, do gancho à conclusão. Um movimento por linha (separe com \n), cada um começando com um rótulo curto em PORTUGUÊS seguido de dois-pontos (ex.: "Abertura: ...", "Tensão: ...", "Virada: ...", "Prova: ...", "Aplicação: ...", "Fechamento: ..."). Nada de rótulos em inglês (hook, twist, payoff, CTA).
-- leva: 1 frase (máx. 25 palavras) com a ideia que quem lê leva para a própria vida ou trabalho. É a história devolvida no tamanho dessa pessoa: concreta, tirada do que acontece na história, sem frase de motivação e sem diminuir ninguém. O arco inteiro trabalha para ela.
+- leva: 1 frase (máx. 25 palavras) com a ideia que quem lê leva para a própria vida ou trabalho. É a história devolvida no tamanho dessa pessoa: concreta, tirada do que acontece na história, em palavras simples (sem metáfora de porta, caminho ou combustível), sem frase de motivação e sem diminuir ninguém. O arco inteiro trabalha para ela.
 
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 {"hook":"","mecanismo":"","aplicacao":"","direcao":"","leva":""}`;
@@ -5910,6 +5927,9 @@ INSUMO ORIGINAL (trecho):
 
 const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
 - Texto editorial, específico e verificável: nomes, datas, números e fontes vindos das PROVAS e do INSUMO. NUNCA invente dados.
+- ${REGRA_CONTAGEM}
+- LINGUAGEM: palavras do dia a dia, como numa conversa. PROIBIDO linguagem de consultoria ou metáfora técnica ("calibração", "dado de navegação", "assimetria estrutural", "resiliência", "redesenhar", "posicionamento") quando existe um jeito simples de dizer. Não explique o que a história "mostra" ou "prova": conte o que aconteceu. Não atribua sentimento ou intenção a ninguém sem fonte. Não complete o que o material não diz ("consecutivos", "pela primeira vez", "o maior").
+- REGRA E ÓRGÃO CERTOS: norma, lei ou conselho só entra se valer para a profissão ou o setor da história. Regra do Conselho de Medicina não vale para fisioterapeuta, dentista ou psicólogo. Na dúvida, deixe fora.
 - Inclua ressalvas honestas quando as evidências tiverem limites ou divergências.
 - ATRIBUIÇÃO COM NOME: toda afirmação apoiada em fonte diz QUEM afirma (instituição, veículo, empresa ou pessoa, como nas PROVAS). PROIBIDO atribuir sem nome: "especialistas apontam", "segundo especialistas", "análise de especialistas", "estudos mostram", "pesquisas indicam", "dados revelam", "muitos acreditam". Sem fonte com nome, a frase vira leitura do próprio perfil (afirmação direta) ou sai do texto.
 - CASO CONCRETO: se o INSUMO traz um caso (marca, empresa, pessoa ou evento com nome), ele é o fio da história e aparece pelo nome em pelo menos 2 blocos, não só na abertura. O tema geral é explicado ATRAVÉS do caso; nunca use a notícia só como isca.
@@ -6031,17 +6051,20 @@ O FINAL DO CARROSSEL ("a história volta para você"). Quem chegou até aqui já
 - "alternativa": o mesmo final por OUTRO caminho, com os mesmos campos.
 REGRAS DO FINAL:
 - TESTE: se a frase couber em outro post, está errada. Reescreva até ela só servir para esta história.
+- FALA SIMPLES: leia em voz alta, como quem conversa no balcão. Uma ideia por frase, e quem lê entende de primeira. Se precisar explicar, troque. PROIBIDO metáfora abstrata ("a porta que te fecharam", "virou combustível", "é um dado"), conselho vago e a fórmula "X pode ser exatamente o que falta para Y".
+- COISA CONCRETA: a conclusao cita algo que dá para ver ou fazer na vida de quem lê (uma foto, um cliente, um post, o cardápio, a agenda, um dia da semana). Uma pergunta só, curta.
+- O "leva" da espinha é ideia, não texto pronto: não copie para a conclusao.
 - A comparação precisa ser justa com o que aconteceu. Não trate como iniciante quem já tinha carreira, nem como vitória repentina o que veio de anos de trabalho.
 - Pode encorajar, desde que a força venha de um fato da história (o tempo, a perda, a volta, o treino). PROIBIDO frase de motivação solta ("acredite nos seus sonhos", "nunca desista", "você é capaz"), ditado e "siga para mais conteúdos".
 - Nunca diminua quem lê ("sua marquinha") nem adivinhe a vida da pessoa: use "talvez".
 - Tragédia, doença, crime ou conflito: use só "olhar", com respeito, sem comparar a dor com o negócio de ninguém, e deixe a "alternativa" com os campos vazios.
 - Só fatos que estão nas PROVAS, no INSUMO ou nos blocos. Vida íntima de alguém só entra se for o assunto da história e tiver fonte.
-EXEMPLOS (só para o tom, não copie):
+EXEMPLOS (só para o tom). PROIBIDO reaproveitar as frases, perguntas ou cenas deles, mesmo que o assunto seja parecido: escreva outras, tiradas desta história.
 Atleta que voltou de lesão, espelho → entrega: "Em 2025, ele não tinha resultado para mostrar. Tinha uma cirurgia e uma recuperação. Talvez você esteja num ano desses: trabalhando muito e achando que não tem nada para postar." conclusao: "Esse ano também é história. Que parte do seu trabalho ninguém está vendo?"
 Marca global, espelho → entrega: "A empresa tem centenas de mercados para alinhar. Você talvez tenha um Instagram, uma embalagem e um cartão. A pergunta é a mesma: se eu tapar o seu nome, ainda dá para saber que é você?" conclusao: "Faça o teste com os seus três últimos posts."
 Marca global, conversa → conclusao: "Se a sua marca só pudesse ficar com uma coisa, qual você não trocaria?"
 Fisioterapeuta com vergonha de postar, passo → entrega: "Você não precisa falar como quem tem um milhão de seguidores. Hoje alguém saiu do seu consultório amarrando o próprio tênis de novo." conclusao: "Comece por aí. Sem o nome da pessoa, só com o que aconteceu."`;
-const _CLICHE_FIM = /\b(sig[ao]\b.{0,30}\b(mais|conte[úu]dos?|posts?|dicas)\b|para mais (conte[úu]dos?|posts?|dicas|casos)|acredite n[oa]s? (seus? sonhos?|voc[êe])|nunca desista|n[ãa]o desista dos? seus?|voc[êe] [ée] capaz|o c[ée]u [ée] o limite|saia da (sua )?zona de conforto|sua melhor vers[ãa]o|fa[çc]a acontecer|gostou\?|curta e compartilhe)/i;
+const _CLICHE_FIM = /\b(sig[ao]\b.{0,30}\b(mais|conte[úu]dos?|posts?|dicas)\b|para mais (conte[úu]dos?|posts?|dicas|casos)|acredite n[oa]s? (seus? sonhos?|voc[êe])|nunca desista|n[ãa]o desista dos? seus?|voc[êe] [ée] capaz|o c[ée]u [ée] o limite|saia da (sua )?zona de conforto|sua melhor vers[ãa]o|fa[çc]a acontecer|ningu[ée]m est[áa] vendo|tapar o seu nome|tr[êe]s [úu]ltimos posts|qual voc[êe] n[ãa]o trocaria|amarrando o pr[óo]prio t[êe]nis|gostou\?|curta e compartilhe)/i;
 
 const _FIM_CAMPOS = ['caminho', 'entrega_titulo', 'entrega', 'conclusao'];
 // Confere o que a IA devolveu; alternativa incompleta ou repetida some da tela
@@ -6332,7 +6355,8 @@ function _revisaoLocal(r) {
     if ((m = plain.match(_PALAVRA_FALTANDO))) alertas.push({ id: c.id, onde: c.onde, tipo: 'frase', trecho: plain.slice(Math.max(0, m.index - 25), m.index + m[0].length + 15).trim(), motivo: 'Parece faltar uma palavra nesta frase.' });
     if ((m = plain.match(_ATRIB_VAGA))) alertas.push({ id: c.id, onde: c.onde, tipo: 'atribuicao', trecho: m[0], motivo: 'Diz que alguém afirma, mas não diz quem. Cite a fonte ou transforme em opinião da marca.' });
     for (const t of proib) if (plain.toLowerCase().includes(t.toLowerCase())) alertas.push({ id: c.id, onde: c.onde, tipo: 'proibido', trecho: t, motivo: 'Essa expressão está na lista de palavras proibidas da sua marca.' });
-    if (['entrega', 'conclusao', 'cta'].includes(c.id) && (m = plain.match(_CLICHE_FIM))) alertas.push({ id: c.id, onde: c.onde, tipo: 'cliche', trecho: m[0], motivo: 'Essa frase caberia em qualquer post. Troque por algo que só esta história poderia dizer.' });
+    if (['entrega', 'conclusao', 'cta'].includes(c.id) && (m = plain.match(_CLICHE_FIM))) alertas.push({ id: c.id, onde: c.onde, tipo: 'cliche', trecho: m[0], motivo: 'Essa frase é pronta ou já foi usada como exemplo. Troque por algo que só esta história poderia dizer.' });
+    for (const t of _titulosAMais(c.texto)) alertas.push({ id: c.id, onde: c.onde, tipo: 'numero', trecho: t, motivo: 'A contagem de títulos não bate com o seu material. Corrija antes de publicar.' });
     if (c.id === 'entrega' || c.id.endsWith('.texto') || c.id.endsWith('.manchete') || c.id.endsWith('.virada'))
       for (const n of _numerosSemProva(c.texto, corpus)) alertas.push({ id: c.id, onde: c.onde, tipo: 'numero', trecho: n, motivo: 'Esse número não aparece nas fontes pesquisadas nem no seu texto. Confira de onde ele veio.' });
   }
@@ -6354,9 +6378,10 @@ async function revisarRoteiro(opts = {}) {
 CONFIRA EM CADA CAMPO:
 1. Frase incompleta ou palavra faltando (ex.: "o diagnóstico costuma ser de — não de estética" → falta "posicionamento"). Complete com a palavra que o contexto pede.
 2. Atribuição sem nome ("especialistas apontam", "estudos mostram", "pesquisas indicam", "segundo análise de especialistas"). Se uma prova abaixo sustenta a frase, troque pelo nome da fonte dela; se não, transforme em afirmação direta sem atribuição.
-3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte.
+3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte. EXCEÇÃO: contagem de títulos ou vitórias que contradiz o INSUMO (ex.: "penta" quando ele diz tetra; "quinta vez" quando foi a quarta) está errada: corrija em TODOS os campos onde aparece. Quem é tetra hoje era tricampeão antes: isso está certo, não alerte.
+Em "alertas" entra só PROBLEMA que o autor precisa resolver. Se o trecho está confirmado, não escreva nada sobre ele.
 ${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Só o caso PRINCIPAL do carrossel (o que está na headline: "${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}") precisa aparecer em pelo menos 2 blocos; se não aparecer, alerte (não corrija). Casos secundários usados como exemplo (outras marcas citadas uma vez) são normais: não alerte sobre eles.
-${r.entrega ? `6. ÚNICA EXCEÇÃO à regra de não reescrever: o campo "conclusao" (última frase). Pergunte: essa frase caberia num post sobre outro assunto? Se couber, ou se for frase de motivação solta ou "siga para mais", escreva outra em "final.conclusao" (máx. 24 palavras, falando com "você", tirada da entrega, sem fato novo) e diga o motivo. Se ela já é específica, deixe "final.conclusao" vazio.\n` : ''}
+${r.entrega ? `6. ÚNICA EXCEÇÃO à regra de não reescrever: o campo "conclusao" (última frase). Pergunte: essa frase caberia num post sobre outro assunto? Alguém entende de primeira, ouvindo uma vez só? Se couber em outro post, se for abstrata ou enrolada (metáfora de porta, caminho, combustível, dado), ou se for frase de motivação solta ou "siga para mais", escreva outra em "final.conclusao" (máx. 24 palavras, falando com "você", tirada da entrega, citando algo concreto da vida de quem lê, sem fato novo) e diga o motivo. Se ela já é específica, deixe "final.conclusao" vazio.\n` : ''}
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
 PROVAS: ${provas.map(p => `${p.id}) ${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join(' | ') || 'nenhuma'}
@@ -6408,6 +6433,7 @@ Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com 
     const campo = campos.find(x => x.id === a.id);
     const key = a.id + '|' + a.trecho;
     if (!a.motivo || vistos.has(key)) continue;
+    if (/sem alerta|nada a (corrigir|alertar)|nenhum [\p{L} ]+ a ser (confirmad|corrigid)|[ée] direta e sustentada|(prova|insumo|fonte)s? [\p{L} ]{0,4}confirmam?\b/iu.test(a.motivo)) continue;   // "está certo" não é aviso
     const nums = _numsDe(a.trecho);
     if (nums.length && /n[úu]mero|dado|prova|fonte/i.test(a.motivo) && nums.every(n => baseNums.has(n) || /^(19|20)\d\d$/.test(n))) continue;  // número confirmado na pesquisa (ex.: "11 agências")
     // "aparece em só um bloco" vale só para o caso da headline (Tropicana, JCPenney... como exemplo não precisam de aviso)
