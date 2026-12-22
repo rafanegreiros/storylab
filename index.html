@@ -702,6 +702,14 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
   gap: 32px;
   border-left: 1px solid var(--border);
 }
+/* O conteúdo da etapa nunca é espremido: se passa da altura da tela, a área rola
+   (antes o cartão da Espinha encolhia e cortava as provas, a aplicação e a direção) */
+.canvas > * { flex-shrink: 0; }
+/* Barra de rolagem sempre visível: no Mac ela some e parece que o conteúdo acabou */
+.canvas::-webkit-scrollbar { width: 10px; }
+.canvas::-webkit-scrollbar-track { background: transparent; }
+.canvas::-webkit-scrollbar-thumb { background: rgba(120,120,128,0.45); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+.canvas::-webkit-scrollbar-thumb:hover { background: rgba(120,120,128,0.75); background-clip: padding-box; }
 
 /* ── EMPTY STATE ── */
 .empty-state {
