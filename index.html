@@ -5510,6 +5510,7 @@ Insumo (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 800)}"
 REGRAS: 2 linhas. Linha 1: termina "?" ou ":". Linha 2: termina "." ou "!". Naturezas em ordem: reenquadramento, conflito oculto, implicação sistêmica, contradição, ameaça/oportunidade, nomeação, diagnóstico cultural, inversão, ambição de mercado, mecanismo social.
 CASO CONCRETO: se o insumo traz uma notícia ou um caso com nome (marca, empresa, pessoa, evento), TODAS as headlines citam o caso pelo nome na linha 1 ou na linha 2 (ex.: "A Caixa pagou R$ 3,5 milhões por um logo?"). O tema geral entra através do caso.
 VERDADE: só afirme como fato o que está no insumo ou nos FATOS CONFIRMADOS abaixo (o que aconteceu, números, prazos, resultado, reação do público). O que não estiver lá vira pergunta ("O atendimento mudou junto com o logo?") ou leitura assumida como opinião ("Logo novo sem mudança real é só maquiagem."), nunca fato. Proibido inventar reação ("virou meme", "gerou revolta"), prazo ("em 48 horas"), número ou desfecho ("o rebranding falhou").
+CAPA QUE PUXA A HISTÓRIA: pelo menos 4 das 10 juntam um fato, uma pergunta que só o carrossel responde e uma pessoa com quem quem lê se reconhece (ex.: "Medina passou um ano sem competir:" / "por que esse ano ajuda a explicar o tetra.").
 FATOS CONFIRMADOS: ${[...(t.evidencias || []), ...((S.sources || []).map(f => f.titulo).filter(Boolean))].slice(0, 10).map(x => String(x).replace(/\s+/g, ' ').slice(0, 220)).join(' | ') || 'só o insumo'}${_regrasMarca()}
 
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
@@ -5582,9 +5583,10 @@ Cada campo com 2 a 4 frases, específicas: use nomes, datas e números presentes
 - mecanismo: por que isso acontece (a explicação causal)
 - aplicacao: a consequência ampla e real; por que isso importa para quem lê
 - direcao: o ARCO do carrossel em 4 a 6 movimentos, em que ordem a história será contada, do gancho à conclusão. Um movimento por linha (separe com \n), cada um começando com um rótulo curto em PORTUGUÊS seguido de dois-pontos (ex.: "Abertura: ...", "Tensão: ...", "Virada: ...", "Prova: ...", "Aplicação: ...", "Fechamento: ..."). Nada de rótulos em inglês (hook, twist, payoff, CTA).
+- leva: 1 frase (máx. 25 palavras) com a ideia que quem lê leva para a própria vida ou trabalho. É a história devolvida no tamanho dessa pessoa: concreta, tirada do que acontece na história, sem frase de motivação e sem diminuir ninguém. O arco inteiro trabalha para ela.
 
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
-{"hook":"","mecanismo":"","aplicacao":"","direcao":""}`;
+{"hook":"","mecanismo":"","aplicacao":"","direcao":"","leva":""}`;
 
   try {
     const estrutura = extractJSON(await callClaude(promptEstrutura, 1400));
@@ -5620,7 +5622,8 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
       prova: provas.map(p => p.dado),
       provasFontes: provas,
       aplicacao: estrutura.aplicacao,
-      direcao: estrutura.direcao
+      direcao: estrutura.direcao,
+      leva: String(estrutura.leva || '').trim()
     };
     _syncProofSources();
     _markGen('espinha');
@@ -5836,6 +5839,7 @@ function renderEspinha() {
         <tr><td style="${tdStyle}">Prova</td><td>${provasHtml}</td></tr>
         <tr><td style="${tdStyle}">Aplicação</td><td>${e.aplicacao}</td></tr>
         <tr><td style="${tdStyle}">Direção</td><td>${_direcaoHtml(e.direcao)}</td></tr>
+        ${e.leva ? `<tr><td style="${tdStyle}">O que a pessoa leva</td><td>${_escHtml(e.leva)}</td></tr>` : ''}
       </table>
     </div>${srcHtml}`;
 }
@@ -5892,7 +5896,7 @@ ESPINHA DORSAL
 Hook: ${e.hook}
 Mecanismo: ${e.mecanismo}
 Aplicação: ${e.aplicacao}
-Direção (arco narrativo): ${e.direcao}
+Direção (arco narrativo): ${e.direcao}${e.leva ? `\nO que a pessoa leva (guia o texto inteiro e o final): ${e.leva}` : ''}
 
 PROVAS (dados reais pesquisados):
 ${provas}
@@ -5910,7 +5914,7 @@ const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
 - ATRIBUIÇÃO COM NOME: toda afirmação apoiada em fonte diz QUEM afirma (instituição, veículo, empresa ou pessoa, como nas PROVAS). PROIBIDO atribuir sem nome: "especialistas apontam", "segundo especialistas", "análise de especialistas", "estudos mostram", "pesquisas indicam", "dados revelam", "muitos acreditam". Sem fonte com nome, a frase vira leitura do próprio perfil (afirmação direta) ou sai do texto.
 - CASO CONCRETO: se o INSUMO traz um caso (marca, empresa, pessoa ou evento com nome), ele é o fio da história e aparece pelo nome em pelo menos 2 blocos, não só na abertura. O tema geral é explicado ATRAVÉS do caso; nunca use a notícia só como isca.
 - Toda frase completa: sujeito, verbo e complemento. Releia cada parágrafo e confira que nenhuma palavra ficou faltando (ex.: "é de — não de" está errado; o certo é "é de posicionamento, não de estética").
-- Terceira pessoa (sem "você"), exceto no CTA.
+- Terceira pessoa (sem "você") nos blocos. No final (entrega, conclusao e cta) fale direto com "você".
 - "virada": frase curta de impacto que abre o bloco (máx. 14 palavras) e funciona sozinha como título de card.
 - "destaque": título curto do parágrafo (máx. 8 palavras), usado se o parágrafo virar um card próprio.
 - "manchete": versão detalhada do destaque, frase completa e concreta de 10 a 18 palavras (quem, o quê, onde, quanto), usada como título no layout editorial dividido. Ex.: "Na loja de rodovia de São Mateus do Sul, a AmPm montou um espaço só para tomar chimarrão."
@@ -5997,7 +6001,7 @@ function _ctaOpcoesLimpas(lista, atual) {
     .filter(t => !CTA_PROMESSA_RE.test(_plainText(t)) && _words(_plainText(t)) <= 9)
     .filter(t => { const k = _plainText(t).toLowerCase(); if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 3);
 }
-const CTA_GENERICOS = ['**Salve** para rever depois', '**Envie** para quem precisa ver', '**Siga** para mais'];
+const CTA_GENERICOS = ['**Salve** para rever depois', '**Envie** para quem precisa ver', '**Conte** nos comentários'];
 function _ctaSugestoes(atual) {
   const base = (S.roteiro?.ctaOpcoes || []).length ? S.roteiro.ctaOpcoes : CTA_GENERICOS;
   const a = _plainText(atual || '').toLowerCase().trim();
@@ -6007,9 +6011,59 @@ function _ctaSugestoes(atual) {
 function _ctaSeguro(cta) {
   const t = (cta || '').trim();
   if (!t || !CTA_PROMESSA_RE.test(_plainText(t))) return t;
-  return '**Salve** para rever quando precisar';
+  return '';   // o convite final já fecha o post: melhor sem botão do que com frase pronta
 }
-const CTA_REGRA = `UM gatilho curto (máx. 7 palavras): a mensagem já foi dita na conclusão e nos últimos cards, o CTA só aciona. Ação que o leitor faz no próprio post: salvar, enviar a alguém, seguir ou comentar a opinião dele. Ex.: "**Salve** para o seu planejamento de Natal", "**Envie** para quem precisa ver isso", "**Siga** para mais casos assim". PROIBIDO prometer material ou entrega (checklist, guia, e-book, diagnóstico, link, "receba no direct", "na bio"): a marca não informou que tem esse material. Marque a palavra-chave com **.`;
+const CTA_REGRA = `OPCIONAL, para o botão (máx. 7 palavras). Só preencha se for uma ação leve e específica deste assunto, com cara de conversa. Ex.: "**Envie** para aquele amigo do surf". Se servir para qualquer post ("Siga para mais", "Salve para depois", "Compartilhe"), ou se a conclusao já pede uma resposta, deixe "". PROIBIDO prometer material ou entrega (checklist, guia, e-book, diagnóstico, link, "receba no direct", "na bio"): a marca não informou que tem esse material. Marque a palavra-chave com **.`;
+
+// ── FECHAMENTO: "a história volta para você" (guia em Estrategia/fechamento-a-historia-volta-para-voce.md) ──
+const CAMINHOS_FIM = {
+  espelho:  ['Espelho', 'traz a história para o tamanho de quem lê (o Instagram, o balcão, o ano dela)'],
+  olhar:    ['Novo olhar', 'muda o jeito de ver algo comum: diz o que reparar da próxima vez'],
+  passo:    ['Primeiro passo', 'dá algo pequeno e concreto para fazer hoje, ligado ao que a história mostrou'],
+  conversa: ['Conversa', 'faz uma pergunta específica que dá vontade de responder'],
+};
+const FIM_REGRAS = `
+O FINAL DO CARROSSEL ("a história volta para você"). Quem chegou até aqui já se interessou: chegue perto, não venda. Pegue a história grande e devolva no tamanho de quem lê. São duas partes:
+- "caminho": o que melhor serve a esta história: ${Object.entries(CAMINHOS_FIM).map(([k, v]) => `"${k}" (${v[1]})`).join('; ')}.
+- "entrega_titulo": título do penúltimo card, máx. 10 palavras.
+- "entrega": penúltimo card, 25 a 45 palavras. Entrega a ideia útil: liga um fato DESTA história a uma situação real de quem lê.
+- "conclusao": último card, 1 ou 2 frases, máx. 24 palavras. É o convite, seguindo o caminho escolhido.
+- "alternativa": o mesmo final por OUTRO caminho, com os mesmos campos.
+REGRAS DO FINAL:
+- TESTE: se a frase couber em outro post, está errada. Reescreva até ela só servir para esta história.
+- A comparação precisa ser justa com o que aconteceu. Não trate como iniciante quem já tinha carreira, nem como vitória repentina o que veio de anos de trabalho.
+- Pode encorajar, desde que a força venha de um fato da história (o tempo, a perda, a volta, o treino). PROIBIDO frase de motivação solta ("acredite nos seus sonhos", "nunca desista", "você é capaz"), ditado e "siga para mais conteúdos".
+- Nunca diminua quem lê ("sua marquinha") nem adivinhe a vida da pessoa: use "talvez".
+- Tragédia, doença, crime ou conflito: use só "olhar", com respeito, sem comparar a dor com o negócio de ninguém, e deixe a "alternativa" com os campos vazios.
+- Só fatos que estão nas PROVAS, no INSUMO ou nos blocos. Vida íntima de alguém só entra se for o assunto da história e tiver fonte.
+EXEMPLOS (só para o tom, não copie):
+Atleta que voltou de lesão, espelho → entrega: "Em 2025, ele não tinha resultado para mostrar. Tinha uma cirurgia e uma recuperação. Talvez você esteja num ano desses: trabalhando muito e achando que não tem nada para postar." conclusao: "Esse ano também é história. Que parte do seu trabalho ninguém está vendo?"
+Marca global, espelho → entrega: "A empresa tem centenas de mercados para alinhar. Você talvez tenha um Instagram, uma embalagem e um cartão. A pergunta é a mesma: se eu tapar o seu nome, ainda dá para saber que é você?" conclusao: "Faça o teste com os seus três últimos posts."
+Marca global, conversa → conclusao: "Se a sua marca só pudesse ficar com uma coisa, qual você não trocaria?"
+Fisioterapeuta com vergonha de postar, passo → entrega: "Você não precisa falar como quem tem um milhão de seguidores. Hoje alguém saiu do seu consultório amarrando o próprio tênis de novo." conclusao: "Comece por aí. Sem o nome da pessoa, só com o que aconteceu."`;
+const _CLICHE_FIM = /\b(sig[ao]\b.{0,30}\b(mais|conte[úu]dos?|posts?|dicas)\b|para mais (conte[úu]dos?|posts?|dicas|casos)|acredite n[oa]s? (seus? sonhos?|voc[êe])|nunca desista|n[ãa]o desista dos? seus?|voc[êe] [ée] capaz|o c[ée]u [ée] o limite|saia da (sua )?zona de conforto|sua melhor vers[ãa]o|fa[çc]a acontecer|gostou\?|curta e compartilhe)/i;
+
+const _FIM_CAMPOS = ['caminho', 'entrega_titulo', 'entrega', 'conclusao'];
+// Confere o que a IA devolveu; alternativa incompleta ou repetida some da tela
+function _limparFinal(d) {
+  const txt = v => typeof v === 'string' ? v.trim() : '';
+  _FIM_CAMPOS.forEach(k => { d[k] = txt(d[k]); });
+  if (!CAMINHOS_FIM[d.caminho]) d.caminho = '';
+  const a = d.alternativa && typeof d.alternativa === 'object' ? d.alternativa : {};
+  const alt = Object.fromEntries(_FIM_CAMPOS.map(k => [k, txt(a[k])]));
+  d.alternativa = CAMINHOS_FIM[alt.caminho] && alt.caminho !== d.caminho && alt.entrega && alt.conclusao ? alt : null;
+}
+// Troca o final pelo outro caminho (e guarda o atual para poder voltar)
+function trocarFinal() {
+  const r = S.roteiro, a = r?.alternativa;
+  if (!a) return;
+  r.alternativa = Object.fromEntries(_FIM_CAMPOS.map(k => [k, r[k] || '']));
+  Object.assign(r, a);
+  // A versão condensada/completa acompanha a troca
+  if (S.roteiroCompleto) Object.assign(S.roteiroCompleto, a, { alternativa: r.alternativa });
+  if (r._revisao) r._revisao.alertas = r._revisao.alertas.filter(x => !['entrega_titulo', 'entrega', 'conclusao'].includes(x.id));
+  renderRoteiro(); autoSave();
+}
 
 async function runRoteiro() {
   document.getElementById('primary-btn').disabled = true;
@@ -6023,18 +6077,19 @@ PROFUNDIDADE: ${pf.label} → EXATAMENTE ${pf.blocos} blocos; cada bloco com ${p
 A Direção da espinha indica a ORDEM da história: agrupe os movimentos dela nesses ${pf.blocos} blocos (não crie um bloco por movimento).
 
 ${ROTEIRO_REGRAS}${_regrasMarca()}
-- "conclusao": fechamento em 1 a 2 frases que amarra a tese (não é CTA), no máximo 25 palavras.
-- "fechamento": 1 frase curta que complementa a conclusão SEM pedir ação (ou string vazia).
+${FIM_REGRAS}
+- "fechamento": deixe "" (só use se a LINHA EDITORIAL DA MARCA mostrar que ela trabalha exatamente com esse assunto: 1 frase curta dizendo como ela ajuda, sem vender).
 - "cta": ${CTA_REGRA}
-- "cta_opcoes": 3 alternativas ao cta, com a mesma regra e ações diferentes entre si (uma de salvar, uma de enviar, uma de seguir), ligadas ao assunto.
+- "cta_opcoes": 3 frases curtas de botão (máx. 7 palavras), ligadas a este assunto e diferentes entre si (enviar a alguém específico, salvar para um momento específico, responder algo).
 - "credito": deixe vazio (o sistema preenche).${_regraEditoria()}
 
 Responda SOMENTE com JSON válido:
-{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"conclusao":"","fechamento":"","cta":"","cta_opcoes":["","",""],"credito":"","editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
+{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"caminho":"","entrega_titulo":"","entrega":"","conclusao":"","alternativa":{"caminho":"","entrega_titulo":"","entrega":"","conclusao":""},"fechamento":"","cta":"","cta_opcoes":["","",""],"credito":"","editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
   try {
-    const data = extractJSON(await callClaude(prompt, 4000, 4, 150000));
+    const data = extractJSON(await callClaude(prompt, 5000, 4, 150000));
     if (!data.blocos?.length) throw new Error('O roteiro veio vazio. Tente novamente.');
     await finishStepLoading();
+    _limparFinal(data);
     data.cta = _ctaSeguro(data.cta);
     data.ctaOpcoes = _ctaOpcoesLimpas(data.cta_opcoes, data.cta); delete data.cta_opcoes;
     data.credito = _creditoInsumo();
@@ -6071,12 +6126,14 @@ function paginarRoteiro(r, wanted) {
     groups.splice(groups.indexOf(cand), 1, { ...cand, to: mid }, { ...cand, from: mid + 1 });
     return true;
   };
+  // Final em duas partes: entrega (penúltimo) + convite (último). Com poucos cards, as duas vão no mesmo.
+  const separa = !!r?.entrega && (wanted === 'auto' || wanted - 2 > blocos.length);
   let target;
   if (wanted === 'auto') {
     while (groups.length < 10 && groups.some(g => wordsOf(g) > pf.maxCard) && splitLargest()) {}
     target = groups.length;
   } else {
-    target = Math.max(1, wanted - 2);
+    target = Math.max(1, wanted - 2 - (separa ? 1 : 0));
     while (groups.length < target && splitLargest()) {}
   }
   const h = S.selectedHeadline || {};
@@ -6096,12 +6153,14 @@ function paginarRoteiro(r, wanted) {
   // Fechamento: conclusão + complemento; a chamada curta vai no botão (sem repetir no texto)
   const ctaShort = r?.cta && _words(r.cta) <= 12 ? r.cta : '';
   const fechBody = r?.fechamento != null ? r.fechamento : (ctaShort ? '' : (r?.cta || ''));
-  cards.push({ role: 'fechamento', title: r?.conclusao || '', body: fechBody, ctaText: ctaShort });
+  if (separa) cards.push({ role: 'desenvolvimento', title: r.entrega_titulo || '', titleLong: '', body: r.entrega, provas: [] });
+  if (r?.entrega && !separa) cards.push({ role: 'fechamento', title: r.entrega_titulo || r.conclusao || '', body: r.entrega, ctaText: r.entrega_titulo ? (r.conclusao || '') : ctaShort });
+  else cards.push({ role: 'fechamento', title: r?.conclusao || '', body: fechBody, ctaText: ctaShort });
   return {
     cards,
     total: cards.length,
     precisaCondensar: wanted !== 'auto' && groups.length > target,
-    max: 2 + blocos.reduce((n, b) => n + Math.max(1, parsOf(b).length), 0),
+    max: 2 + (r?.entrega ? 1 : 0) + blocos.reduce((n, b) => n + Math.max(1, parsOf(b).length), 0),
   };
 }
 
@@ -6119,7 +6178,8 @@ Responda SOMENTE com JSON no mesmo formato:
   const data = extractJSON(await callClaude(prompt, 2500, 4, 150000));
   if (!data.blocos?.length) throw new Error('Não foi possível condensar o roteiro.');
   await finishStepLoading();
-  data.cta = _ctaSeguro(data.cta || base.cta);
+  if (base.entrega) { data.conclusao = base.conclusao; data.cta = base.cta; }   // o final já está pronto: só os blocos encurtam
+  else data.cta = _ctaSeguro(data.cta || base.cta);
   delete data.credito;
   S.roteiro = { ...base, ...data };
   const completo = S.roteiroCompleto;
@@ -6233,7 +6293,8 @@ function _roteiroCampos(r) {
       if (p.manchete) out.push({ id: `b.${bi}.p.${pi}.manchete`, onde: `Bloco ${bi + 1}, manchete ${pi + 1}`, texto: p.manchete });
     });
   });
-  ['conclusao', 'fechamento', 'cta'].forEach(k => { if (r?.[k]) out.push({ id: k, onde: k === 'cta' ? 'Chamada (CTA)' : k === 'conclusao' ? 'Conclusão' : 'Fechamento', texto: r[k] }); });
+  const nomes = { entrega_titulo: 'Final (título)', entrega: 'Final (penúltimo card)', conclusao: r?.entrega ? 'Final (último card)' : 'Conclusão', fechamento: 'Fechamento', cta: 'Chamada (CTA)' };
+  Object.keys(nomes).forEach(k => { if (r?.[k]) out.push({ id: k, onde: nomes[k], texto: r[k] }); });
   return out.filter(c => c.texto);
 }
 function _setCampoRoteiro(r, id, val) {
@@ -6271,7 +6332,8 @@ function _revisaoLocal(r) {
     if ((m = plain.match(_PALAVRA_FALTANDO))) alertas.push({ id: c.id, onde: c.onde, tipo: 'frase', trecho: plain.slice(Math.max(0, m.index - 25), m.index + m[0].length + 15).trim(), motivo: 'Parece faltar uma palavra nesta frase.' });
     if ((m = plain.match(_ATRIB_VAGA))) alertas.push({ id: c.id, onde: c.onde, tipo: 'atribuicao', trecho: m[0], motivo: 'Diz que alguém afirma, mas não diz quem. Cite a fonte ou transforme em opinião da marca.' });
     for (const t of proib) if (plain.toLowerCase().includes(t.toLowerCase())) alertas.push({ id: c.id, onde: c.onde, tipo: 'proibido', trecho: t, motivo: 'Essa expressão está na lista de palavras proibidas da sua marca.' });
-    if (c.id.endsWith('.texto') || c.id.endsWith('.manchete') || c.id.endsWith('.virada'))
+    if (['entrega', 'conclusao', 'cta'].includes(c.id) && (m = plain.match(_CLICHE_FIM))) alertas.push({ id: c.id, onde: c.onde, tipo: 'cliche', trecho: m[0], motivo: 'Essa frase caberia em qualquer post. Troque por algo que só esta história poderia dizer.' });
+    if (c.id === 'entrega' || c.id.endsWith('.texto') || c.id.endsWith('.manchete') || c.id.endsWith('.virada'))
       for (const n of _numerosSemProva(c.texto, corpus)) alertas.push({ id: c.id, onde: c.onde, tipo: 'numero', trecho: n, motivo: 'Esse número não aparece nas fontes pesquisadas nem no seu texto. Confira de onde ele veio.' });
   }
   return alertas;
@@ -6294,7 +6356,7 @@ CONFIRA EM CADA CAMPO:
 2. Atribuição sem nome ("especialistas apontam", "estudos mostram", "pesquisas indicam", "segundo análise de especialistas"). Se uma prova abaixo sustenta a frase, troque pelo nome da fonte dela; se não, transforme em afirmação direta sem atribuição.
 3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte.
 ${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Só o caso PRINCIPAL do carrossel (o que está na headline: "${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}") precisa aparecer em pelo menos 2 blocos; se não aparecer, alerte (não corrija). Casos secundários usados como exemplo (outras marcas citadas uma vez) são normais: não alerte sobre eles.
-
+${r.entrega ? `6. ÚNICA EXCEÇÃO à regra de não reescrever: o campo "conclusao" (última frase). Pergunte: essa frase caberia num post sobre outro assunto? Se couber, ou se for frase de motivação solta ou "siga para mais", escreva outra em "final.conclusao" (máx. 24 palavras, falando com "você", tirada da entrega, sem fato novo) e diga o motivo. Se ela já é específica, deixe "final.conclusao" vazio.\n` : ''}
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
 PROVAS: ${provas.map(p => `${p.id}) ${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join(' | ') || 'nenhuma'}
@@ -6306,7 +6368,7 @@ ${campos.map(c => `${c.id}: ${c.texto}`).join('\n')}
 
 O "motivo" é lido pelo dono da marca: frase curta e simples, sem termos internos (não escreva PROVAS, INSUMO, campo, id, lista). Ex.: "Esse número não aparece nas fontes pesquisadas."
 Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com as ** se houver) e "troca" é o mesmo pedaço corrigido:
-{"correcoes":[{"id":"","trecho":"","troca":"","motivo":"curto"}],"alertas":[{"id":"","trecho":"","motivo":"curto"}]}`;
+{"correcoes":[{"id":"","trecho":"","troca":"","motivo":"curto"}],"alertas":[{"id":"","trecho":"","motivo":"curto"}]${r.entrega ? ',"final":{"conclusao":"","motivo":""}' : ''}}`;
   let ia = null;
   try { ia = extractJSON(await callClaude(prompt, 2500, 2, 60000, REVISAO_IA)); }
   catch (e) { console.warn('Revisão final indisponível:', e.message); }
@@ -6326,6 +6388,14 @@ Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com 
     const novo = atual.replace(c.trecho, c.troca);
     _setCampoRoteiro(r, c.id, novo); campo.texto = novo;
     feitas.push({ id: c.id, onde: campo.onde, antes: c.trecho, depois: c.troca, motivo: c.motivo || '' });
+  }
+  // Última frase genérica: entra a nova, se for curta, sem clichê, sem promessa e sem número que ninguém pesquisou
+  const nf = typeof ia?.final?.conclusao === 'string' ? ia.final.conclusao.trim() : '';
+  const campoFim = campos.find(x => x.id === 'conclusao');
+  if (r.entrega && nf && campoFim && nf !== campoFim.texto && _words(nf) <= 28 && (nf.match(/\*\*/g) || []).length % 2 === 0
+      && !_CLICHE_FIM.test(_plainText(nf)) && !CTA_PROMESSA_RE.test(_plainText(nf)) && !_numerosSemProva(nf, corpusRev).length) {
+    feitas.push({ id: 'conclusao', onde: campoFim.onde, antes: campoFim.texto, depois: nf, motivo: ia.final.motivo || 'A frase caberia em qualquer post.' });
+    r.conclusao = nf; campoFim.texto = nf;
   }
   // Depois das correções, as checagens locais rodam de novo: só fica o que ainda está no texto
   const restantes = _revisaoLocal(r);
@@ -6424,9 +6494,12 @@ function renderRoteiro() {
         </div>
         ${blocosHtml}
         <div class="rt-blk">
-          <div class="rt-blk-head">${_roteiroTag('fechamento')}</div>
+          <div class="rt-blk-head">${_roteiroTag('fechamento')}${r.entrega && CAMINHOS_FIM[r.caminho] ? `<span style="font-size:0.7rem;color:var(--muted)">Caminho: ${CAMINHOS_FIM[r.caminho][0]}</span>` : ''}
+            ${r.alternativa && CAMINHOS_FIM[r.alternativa.caminho] ? `<div class="rt-acts"><button onclick="trocarFinal()" title="${_escHtml(_plainText(r.alternativa.conclusao)).replace(/"/g, '&quot;')}">Trocar por: ${CAMINHOS_FIM[r.alternativa.caminho][0]}</button></div>` : ''}</div>
+          ${r.entrega ? `${ed('entrega_titulo', r.entrega_titulo, "font-family:'Poppins',sans-serif;font-weight:700;font-size:0.95rem;color:var(--ink);margin:8px 0 4px")}
+          ${ed('entrega', r.entrega, "font-size:0.84rem;line-height:1.6;color:var(--ink);margin-bottom:10px")}` : ''}
           ${ed('conclusao', r.conclusao, "font-family:'Poppins',sans-serif;font-weight:700;font-size:0.95rem;color:var(--ink);margin:8px 0 4px")}
-          ${ed('cta', r.cta, "font-size:0.84rem;color:var(--ink)")}
+          ${r.cta || !r.entrega ? ed('cta', r.cta, "font-size:0.84rem;color:var(--ink)") : ''}
           ${r.credito ? ed('credito', r.credito, "font-size:0.7rem;color:var(--muted);margin-top:8px") : ''}
         </div>
       </div>
@@ -6604,13 +6677,30 @@ function _layoutBoxText(card) {
 }
 
 // Ajusta título/corpo para caber na área de texto do card (prévia 320×400)
+// Chamada curta: botão (ou texto com seta) em uma linha. Frase longa não cabe num botão: vira parágrafo na base.
 function _fitCta(card) {
   if (!card.cta?.visible || !card.cta.text) return;
+  const cta = card.cta, texto = cta.variant === 'texto';
   const ctx = (_fitCta._c || (_fitCta._c = document.createElement('canvas'))).getContext('2d');
-  const plain = _plainText(card.cta.text) + (card.cta.variant === 'texto' ? ' →' : ''), maxW = 320 - 2 * _padX(card) - (card.cta.variant === 'texto' ? 0 : 32) - 3;
-  let fs = 12.5;
-  while (fs > 9) { ctx.font = `700 ${fs}px 'Poppins', sans-serif`; if (ctx.measureText(plain).width <= maxW) break; fs -= 0.5; }
-  card.cta.fontSize = fs;
+  const plain = _plainText(cta.text) + (texto ? ' →' : ''), maxW = 320 - 2 * _padX(card) - (texto ? 0 : 32) - 3;
+  let fs = 12.5, cabe = false;
+  while (fs >= 11) { ctx.font = `700 ${fs}px 'Poppins', sans-serif`; if (ctx.measureText(plain).width <= maxW) { cabe = true; break; } fs -= 0.5; }
+  cta.para = !cabe;
+  if (cta.para) {
+    fs = 14;
+    while (fs > 11.5 && _ctaLinhas(card, fs) > 4) fs -= 0.5;
+  }
+  cta.fontSize = fs;
+}
+const CTA_PARA_LH = 1.35;
+function _ctaLinhas(card, fs) { return _countTextLines(card.cta.text, fs, 700, "'Poppins', sans-serif", false, _textW(card)); }
+function _ctaParaH(card) { return _ctaLinhas(card, card.cta.fontSize || 14) * (card.cta.fontSize || 14) * CTA_PARA_LH; }
+// Sem o botão atrás, a cor da frase precisa ser lida sobre o fundo do card
+function _ctaParaCores(card) {
+  const fundo = _bodyBg(card), bg = _hexRgb(fundo);
+  const ok = (c, min) => { const x = _hexRgb(c); return x && bg && _contrastRatio(x, bg) >= min; };
+  const color = ok(card.cta.textColor, 4.5) ? card.cta.textColor : _inkFor(fundo);
+  return { color, emph: ok(card.cta.emphasisColor, 3) ? card.cta.emphasisColor : color };
 }
 
 function fitCardText(card) {
@@ -6975,6 +7065,7 @@ function _buildCardsV2(items, tpl, b) {
     card.ctaSrc = it.ctaText || '';
     card.provas = it.provas || [];
     if (it.drag) card.drag = JSON.parse(JSON.stringify(it.drag));
+    if (it.role === 'fechamento' && !it.ctaText) card.cta.visible = false;   // sem chamada: nada de botão com texto de exemplo
     if (it.role === 'fechamento' && it.ctaText) {
       // Com botão: a chamada vai no botão. Sem botão (família de post): vira um bloco final de texto destacado
       if (card.cta.visible) card.cta.text = it.ctaText;
@@ -7552,7 +7643,7 @@ function defaultCardState(idx, titulo, corpo) {
     },
     cta: {
       visible: idx === 0 || false,
-      text: 'Siga para mais',
+      text: 'Envie para quem precisa ver',
       bgColor: b.accent || '#c8f05a',
       textColor: b.dark || '#141210',
       radius: 100,
@@ -7974,7 +8065,7 @@ function _textTopPx(card) {
 }
 function _textBottomPx(card) {
   const hasFooter = (card.footer ? card.footer.visible : card.pageNum?.visible) && (card.footer?.template || 'numeric') !== 'none';
-  if (card.cta.visible) return 70;
+  if (card.cta.visible) return card.cta.para && card.cta.text ? 20 + _ctaParaH(card) + 14 : 70;
   if (card.avatar.visible && card.avatar.placement === 'bottom') return card.avatar.style === 'profile' ? 80 : 20 + AV.D + 14;
   return hasFooter ? 28 : 20;
 }
@@ -8530,8 +8621,15 @@ function renderCardHtml(card, idx, total) {
     </div>`;
   }
 
-  // Layer: CTA button
-  if (card.cta.visible) {
+  // Layer: CTA — frase longa em parágrafo
+  if (card.cta.visible && card.cta.para && card.cta.text) {
+    const cor = _ctaParaCores(card), al = card.title.align || 'left';
+    layers += `<div style="position:absolute;bottom:20px;left:${_padX(card)}px;right:${_padX(card)}px;z-index:6;">
+      <div contenteditable="true" spellcheck="false" data-field="cta" data-idx="${idx}" onblur="updateCardText(${idx},'cta',this)"
+        style="color:${cor.color};font-family:'Poppins',sans-serif;font-weight:700;font-size:${card.cta.fontSize || 14}px;line-height:${CTA_PARA_LH};text-align:${al};white-space:pre-line;cursor:text;outline:none;"
+      >${inlineTreeToHtml(parseInlineTree(card.cta.text), { mode: 'color', color: cor.emph })}</div>
+    </div>`;
+  } else if (card.cta.visible) {   // Layer: CTA button
     const outline = card.cta.variant === 'outline', texto = card.cta.variant === 'texto';
     const ctaHtml = inlineTreeToHtml(parseInlineTree(card.cta.text || ''), { mode: 'color', color: card.cta.emphasisColor || card.cta.textColor });
     layers += `<div style="position:absolute;bottom:20px;left:${_padX(card)}px;right:${_padX(card)}px;z-index:6;${texto ? 'display:flex;align-items:center;' : ''}">
@@ -9297,6 +9395,9 @@ function updateCardText(idx, field, text) {
   else if (field === 'body') S.cards[idx].body.text = text;
   else if (field === 'cta') {
     S.cards[idx].cta.text = text;
+    const eraPara = !!S.cards[idx].cta.para, eraFs = S.cards[idx].cta.fontSize;
+    _fitCta(S.cards[idx]);
+    if (eraPara !== !!S.cards[idx].cta.para || eraFs !== S.cards[idx].cta.fontSize) setTimeout(() => refreshCard(idx), 0);
     // A descrição do post repete o CTA do card final: editou o botão, a descrição acompanha
     const antes = _plainText(current || '').trim(), depois = _plainText(text || '').trim();
     if (antes && depois && S.postDescricao && S.postDescricao.includes(antes)) {
@@ -9592,6 +9693,8 @@ function renderCardSidebar() {
           ${[['cover','Preencher'],['contain','Vídeo inteiro']].map(([v,l]) => { const on = (card.bg.videoFit==='contain'?'contain':'cover')===v; return `<button onclick="setVideoFit(${idx},'${v}')" style="flex:1;padding:6px 4px;border-radius:6px;border:1.5px solid ${on?'var(--accent)':'var(--border)'};background:${on?'rgba(0,113,227,0.1)':'transparent'};font-size:0.65rem;font-family:'Poppins',sans-serif;cursor:pointer;color:${on?'var(--accent)':'var(--muted)'};">${l}</button>`; }).join('')}
         </div>
         ${card.bg.boxMode ? `
+          <div class="field-label">Cor de fundo (trás do box)</div>
+          ${colorSwatches('bg', card.bg.color, `(c)=>setCardBgColor(${idx},c)`)}
           ${slider('↕ Posição Y do box %', card.bg.boxY != null ? card.bg.boxY : 10, 0, 95, 1, '(v)=>setBoxY('+idx+',v)')}
           ${slider('↕ Altura do box %', card.bg.boxH || 42, 15, 90, 1, '(v)=>setBoxH('+idx+',v)')}
           ${slider('↔ Largura do box %', card.bg.boxW != null ? card.bg.boxW : 100, 40, 100, 1, '(v)=>setBoxW('+idx+',v)')}
@@ -10082,11 +10185,11 @@ function renderCardSidebar() {
           <div style="margin-top:6px;display:flex;flex-direction:column;gap:8px;">
             <div>
               <div class="field-label">Frase</div>
-              <input class="modal-input" type="text" value="${_escHtml(_plainText(card.cta.text || '')).replace(/"/g, '&quot;')}" maxlength="70" onchange="setCtaFrase(${idx},this.value)" style="margin-bottom:0;padding:7px 9px;font-size:0.78rem;" placeholder="Ex.: Salve para o seu planejamento"/>
+              <textarea class="modal-input" rows="2" maxlength="180" onchange="setCtaFrase(${idx},this.value)" style="margin-bottom:0;padding:7px 9px;font-size:0.78rem;resize:vertical;" placeholder="Ex.: Que parte do seu trabalho ninguém está vendo?">${_escHtml(_plainText(card.cta.text || ''))}</textarea>
               <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">
                 ${_ctaSugestoes(card.cta.text).map(t => `<button onclick="setCtaFrase(${idx}, decodeURIComponent('${encodeURIComponent(t).replace(/'/g, '%27')}'))" title="Usar esta chamada" style="padding:4px 8px;border-radius:12px;border:1px solid var(--border);background:transparent;font-size:0.66rem;color:var(--ink2);cursor:pointer;">${_escHtml(_plainText(t))}</button>`).join('')}
               </div>
-              <div style="font-size:0.6rem;color:var(--muted);margin-top:5px;line-height:1.4;">Gatilho curto: a mensagem já está nos últimos cards. "Comente PALAVRA para receber" só se você tiver o material e a automação prontos.</div>
+              <div style="font-size:0.6rem;color:var(--muted);margin-top:5px;line-height:1.4;">${card.cta.para ? 'Frase longa aparece como parágrafo. Encurte para ela voltar ao botão.' : 'Frase curta fica no botão. Frase longa vira parágrafo.'} "Comente PALAVRA para receber" só se você tiver o material e a automação prontos.</div>
             </div>
             <div>
               <div class="field-label">Estilo</div>
@@ -10094,7 +10197,7 @@ function renderCardSidebar() {
                 ${[['solid', 'Botão'], ['outline', 'Contorno'], ['texto', 'Texto']].map(([v, l]) => { const on = (card.cta.variant || 'solid') === v || (v === 'solid' && !['outline', 'texto'].includes(card.cta.variant)); return `<button onclick="setCtaVariant(${idx},'${v}')" style="flex:1;padding:5px;border-radius:5px;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border)'};background:transparent;font-size:0.68rem;color:${on ? 'var(--accent)' : 'var(--ink2)'};cursor:pointer;">${l}</button>`; }).join('')}
               </div>
             </div>
-            ${card.cta.variant === 'texto' ? '' : `<div>
+            ${card.cta.variant === 'texto' || card.cta.para ? '' : `<div>
               <div class="field-label">Cor fundo</div>
               ${colorSwatches('cta-bg', card.cta.bgColor, `(c)=>setCtaBg(${idx},c)`)}
             </div>`}
@@ -10102,7 +10205,7 @@ function renderCardSidebar() {
               <div class="field-label">Cor texto</div>
               ${colorSwatches('cta-text', card.cta.textColor, `(c)=>setCtaText(${idx},c)`)}
             </div>
-            ${card.cta.variant === 'texto' ? '' : slider('Arredondamento', card.cta.radius, 0, 100, 4, `(v)=>setCtaRadius(${idx},v)`)}
+            ${card.cta.variant === 'texto' || card.cta.para ? '' : slider('Arredondamento', Math.min(card.cta.radius, 19), 0, 19, 1, `(v)=>setCtaRadius(${idx},v)`)}
           </div>` : ''}
       </div>
     </div>
@@ -10994,7 +11097,30 @@ function setCardBgType(idx, type) {
 
 function setCardBgColor(idx, color) {
   S.cards[idx].bg.color = color;
+  _textoSegueFundo(S.cards[idx]);
   refreshCard(idx);
+}
+// Trocou a cor do fundo: título, texto, número e chamada que ficariam ilegíveis mudam de cor junto.
+// Cor que continua legível (inclusive a escolhida à mão) não é mexida.
+function _textoSegueFundo(card) {
+  if ((card.bg.type === 'image' || card.bg.type === 'video') && !card.bg.boxMode) return;   // foto cheia: a cor não aparece
+  _ensureContrast(card);
+  const bg = _hexRgb(card.bg.color);
+  if (!bg) return;
+  const b = getBrand(), ink = _inkFor(card.bg.color);
+  const le = (cor, min) => { const c = _hexRgb(cor); return !c || _contrastRatio(c, bg) >= min; };
+  if (card.kicker && card.kicker.color && !le(card.kicker.color, 3)) card.kicker.color = ink;
+  const cta = card.cta;
+  if (!cta) return;
+  if (cta.variant === 'texto' || cta.variant === 'outline') {
+    if (!le(cta.textColor, 4.5)) cta.textColor = ink;
+    if (cta.variant === 'outline' && !le(cta.borderColor || cta.bgColor, 2)) cta.borderColor = ink;
+    if (!le(cta.emphasisColor, 3)) cta.emphasisColor = cta.textColor;
+  } else if (!le(cta.bgColor, 1.25)) {      // botão da mesma cor do fundo sumiria
+    cta.bgColor = _brandColorOn(card.bg.color, b.accent, b, 1.8) || ink;
+    cta.textColor = _inkFor(cta.bgColor);
+    cta.emphasisColor = cta.textColor;
+  }
 }
 
 function setCardGradColor(idx, slot, color) {
@@ -11597,7 +11723,16 @@ function setCtaVariant(idx, v) {
   fitCardText(c); refreshCard(idx); renderCardSidebar(); pushUndoSnapshot(); autoSave();
 }
 function toggleCta(idx) { S.cards[idx].cta.visible = !S.cards[idx].cta.visible; refreshCard(idx); renderCardSidebar(); }
-function setCtaBg(idx, color) { S.cards[idx].cta.bgColor = color; refreshCard(idx); renderCardSidebar(); }
+function setCtaBg(idx, color) {
+  const cta = S.cards[idx].cta;
+  cta.bgColor = color;
+  // Texto e palavra destacada continuam legíveis sobre a nova cor do botão
+  const bg = cta.variant === 'outline' || cta.variant === 'texto' ? null : _hexRgb(color);
+  const le = (c, min) => { const x = _hexRgb(c); return !bg || (x && _contrastRatio(x, bg) >= min); };
+  if (!le(cta.textColor, 3)) cta.textColor = _inkFor(color);
+  if (!le(cta.emphasisColor, 3)) cta.emphasisColor = cta.textColor;
+  refreshCard(idx); renderCardSidebar();
+}
 function setCtaText(idx, color) { S.cards[idx].cta.textColor = color; refreshCard(idx); renderCardSidebar(); }
 function setCtaRadius(idx, r) { S.cards[idx].cta.radius = parseInt(r); refreshCard(idx); }
 
@@ -13654,7 +13789,21 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
 
   // ── Layer 7: CTA button ──
   // Preview: 38px tall button, 20px from bottom, padX=20px, font 12px
-  if (card.cta.visible && card.cta.text) {
+  if (card.cta.visible && card.cta.text && card.cta.para) {
+    // Frase longa: parágrafo na base, igual à prévia
+    const cor = _ctaParaCores(card), fsP = (card.cta.fontSize || 14) * SC, padP = _padX(card) * SC, al = card.title.align || 'left';
+    const st = { weight: '700', italic: false, color: cor.color, family: "'Poppins', sans-serif", emph: { mode: 'color', color: cor.emph } };
+    const linhas = wrapSegmentedText(ctx, card.cta.text, st, EXW - padP * 2, fsP);
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    let yP = EXH - 20 * SC - linhas.length * fsP * CTA_PARA_LH + baselineIn(st, fsP, CTA_PARA_LH);
+    for (const { segs } of linhas) {
+      const w = measureSegments(ctx, segs, fsP);
+      drawSegments(ctx, segs, al === 'center' ? (EXW - w) / 2 : al === 'right' ? EXW - padP - w : padP, yP, fsP);
+      yP += fsP * CTA_PARA_LH;
+    }
+    ctx.restore();
+  } else if (card.cta.visible && card.cta.text) {
     const btnH   = 38 * SC;
     const btnY   = EXH - 20 * SC - btnH;
     const btnX   = _padX(card) * SC;
