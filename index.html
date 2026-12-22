@@ -1012,6 +1012,20 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .hl-nature { font-family: 'Poppins', sans-serif; font-weight: 400; font-size: 0.66rem; letter-spacing: 0.2px; color: var(--accent2); margin-top: 5px; }
 
 /* ── ESPINHA DORSAL ── */
+.olhares-body { padding: 18px 20px 20px; }
+.olhares-nota { font-size: 0.75rem; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+.olhares-body textarea + .olhares-nota { margin: 6px 0 0; }
+.olhares-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.olhar-opt { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.olhar-opt:hover { border-color: var(--accent); }
+.olhar-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.olhar-opt.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.olhar-nome { font-size: 0.72rem; font-weight: 600; color: var(--accent); }
+.olhar-nome::first-letter { text-transform: uppercase; }
+.olhar-perg { font-size: 0.95rem; font-weight: 600; line-height: 1.35; }
+.olhar-fato { font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+.olhares-body textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 0.85rem; line-height: 1.5; }
+
 .espinha-card {
   background: #f5f5f7;
   border: none;
@@ -4528,7 +4542,7 @@ const STEPS = [
   { title: 'Insumo', desc: 'Envie uma ideia, insight, texto, artigo, link ou uma imagem/infográfico. A partir disso, a gente encontra o tema e monta a história com você.' },
   { title: 'Triagem', desc: 'Análise narrativa do insumo. Confirme para avançar às headlines.' },
   { title: 'Headlines', desc: 'Escolha a capa do carrossel. Cada opção tem uma lógica de captura diferente.' },
-  { title: 'Espinha Dorsal', desc: 'O plano narrativo do carrossel. Escolha a profundidade do texto e gere o roteiro.' },
+  { title: 'Espinha Dorsal', desc: 'Escolha o olhar da história e a profundidade do texto. Depois, gere o roteiro.' },
   { title: 'Template', desc: 'Escolha o estilo visual do carrossel.' },
   { title: 'Carrossel', desc: 'Render final pronto para postar.' },
 ];
@@ -5506,7 +5520,7 @@ function _reuseRoteiro() {
 
 // ── ETAPA 2 — HEADLINES ──
 // Contagem de títulos: a IA somava um a mais ("tetra" do insumo virava "penta")
-const REGRA_CONTAGEM = 'CONTAGENS: copie do material quantos títulos, vitórias, anos ou edições são. "Tetracampeão" já inclui a conquista mais recente: não some mais uma. Se o material diz tetra, nunca escreva penta. Antes da conquista mais recente, a pessoa tinha uma a menos.';
+const REGRA_CONTAGEM = 'CONTAGENS: copie do material quantos títulos, vitórias, anos ou edições são. "Tetracampeão" já inclui a conquista mais recente: não some mais uma. Se o material diz tetra, nunca escreva penta. Antes da conquista mais recente, a pessoa tinha uma a menos. SEM VILÃO INVENTADO: recusa, regra ou derrota é contada como fato. Não transforme pessoa, empresa, instituição ou "o sistema" em inimigo se a fonte não diz. Não complete causa, consequência ou detalhe que o material não traz.';
 const _CAMPEAO = ['bi', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'enea', 'deca'];
 const _CAMPEAO_RE = /(?<![\p{L}])(bi|tri|tetra|penta|hexa|hepta|octa|enea|deca)(?:-?campe\p{L}*)?(?![\p{L}])/giu;
 // Devolve as palavras que passam do maior título citado no material ("penta" quando o material só fala em tetra)
@@ -5592,41 +5606,18 @@ async function runEspinha() {
   document.getElementById('primary-btn').disabled = true;
   const t = S.triagem; const h = S.selectedHeadline;
 
-  // ── Etapa 1: Estrutura narrativa (hook, mecanismo, aplicação, direção) ──
-  startStepLoading({ etapa: 1, total: 2, label: 'Montando a estrutura', modo: 'estrutura', estSeg: 13 });
-  const promptEstrutura = `Você é editor de um perfil editorial no Instagram. Construa a ESPINHA DORSAL de um carrossel: o plano narrativo que vai guiar o texto final.
-
-Tema: ${t.tema_central} | Headline: "${h.l1} / ${h.l2}" | Tom: ${S.tom} | Funil: ${t.funil_detectado}
-Transformação: ${t.transformacao}
-Fricção: ${t.friccao_central}
-Ângulo: ${t.angulo_narrativo}
-Evidências da triagem: ${(t.evidencias || []).join(' | ')}
-Insumo: ${(S.insumoFinal || S.insumo || '').substring(0, 2500)}
-
-Cada campo com 2 a 4 frases, específicas: use nomes, datas e números presentes no material. NUNCA invente dados. ${REGRA_CONTAGEM}
-- hook: a cena ou tensão concreta que abre a história (se o insumo traz um caso com nome, o hook é o caso)
-- mecanismo: por que isso acontece (a explicação causal)
-- aplicacao: a consequência ampla e real; por que isso importa para quem lê
-- direcao: o ARCO do carrossel em 4 a 6 movimentos, em que ordem a história será contada, do gancho à conclusão. Um movimento por linha (separe com \n), cada um começando com um rótulo curto em PORTUGUÊS seguido de dois-pontos (ex.: "Abertura: ...", "Tensão: ...", "Virada: ...", "Prova: ...", "Aplicação: ...", "Fechamento: ..."). Nada de rótulos em inglês (hook, twist, payoff, CTA).
-- leva: 1 frase (máx. 25 palavras) com a ideia que quem lê leva para a própria vida ou trabalho. É a história devolvida no tamanho dessa pessoa: concreta, tirada do que acontece na história, em palavras simples (sem metáfora de porta, caminho ou combustível), sem frase de motivação e sem diminuir ninguém. O arco inteiro trabalha para ela.
-
-IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
-{"hook":"","mecanismo":"","aplicacao":"","direcao":"","leva":""}`;
-
   try {
-    const estrutura = extractJSON(await callClaude(promptEstrutura, 1400));
-    await finishStepLoading();
-
-    // ── Etapa 2: Provas — "Baseado no insumo" tira do material enviado (sem web); senão, pesquisa na web ──
+    // ── Etapa 1: os fatos. A pesquisa vem antes de qualquer conclusão ──
     const soInsumo = S.fonteMode === 'fiel';
     startStepLoading(soInsumo
-      ? { etapa: 2, total: 2, label: 'Separando as provas do seu material', modo: 'estrutura', estSeg: 10 }
-      : { etapa: 2, total: 2, label: 'Buscando provas na web', modo: 'busca', estSeg: 28 });
+      ? { etapa: 1, total: 2, label: 'Separando os fatos do seu material', modo: 'estrutura', estSeg: 10 }
+      : { etapa: 1, total: 2, label: 'Pesquisando os fatos', modo: 'busca', estSeg: 28 });
+    const historia = `entender a história da headline "${_plainText(`${h.l1} ${h.l2}`)}"`;
     // Provas com resposta fora do formato: tenta de novo uma vez; se falhar, segue sem provas
     // (antes a espinha inteira travava com "Resposta inválida da IA"; as provas podem ser buscadas no Roteiro)
     const _pedirProvas = async () => soInsumo
-      ? extractJSON(await callClaude(_promptProvasInsumo(t.tema_central, estrutura.mecanismo, 4), 2000))
-      : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, estrutura.mecanismo, 4), 2600));
+      ? extractJSON(await callClaude(_promptProvasInsumo(t.tema_central, historia, 4), 2000))
+      : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, historia, 4, `${FATOS_PRIMEIRO}${_hojePrompt()}\n`), 2600));
     let provasData;
     try { provasData = await _pedirProvas(); }
     catch (e1) {
@@ -5638,17 +5629,27 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
       }
     }
     await finishStepLoading();
-    const provas = _normProvas((provasData.provas || []).filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo)));
+    const provas = _normProvas((provasData.provas || [])
+      .filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo) && !/wikip[ée]dia/i.test(`${p.fonte_url} ${p.fonte_veiculo}`))
+      .map(p => ({ ...p, origem: String(p.origem || '').replace(/\s*\([^)]*\)/g, '').trim() })));
 
-    // Merge estrutura + provas
+    // ── Etapa 2: os olhares que esses fatos sustentam, cada um com a sua ordem de contar ──
+    startStepLoading({ etapa: 2, total: 2, label: 'Procurando os olhares da história', modo: 'estrutura', estSeg: 22 });
+    const estrutura = extractJSON(await callClaude(_promptOlhares(t, h, provas), 3200));
+    const olhares = _limparOlhares(estrutura.olhares);
+    if (!olhares.length) throw new Error('Não consegui montar os olhares desta história. Tente de novo.');
+    await finishStepLoading();
+
     S.espinha = {
-      hook: estrutura.hook,
-      mecanismo: estrutura.mecanismo,
+      hook: estrutura.hook || '',
+      mecanismo: estrutura.mecanismo || '',
       prova: provas.map(p => p.dado),
       provasFontes: provas,
-      aplicacao: estrutura.aplicacao,
-      direcao: estrutura.direcao,
-      leva: String(estrutura.leva || '').trim()
+      aplicacao: olhares[0].aplicacao,
+      direcao: olhares[0].direcao,
+      cuidado: String(estrutura.cuidado || '').trim(),
+      tema: t.tema_central, olhares, olhar: 0,
+      meuOlhar: S.espinha?.tema === t.tema_central ? (S.espinha.meuOlhar || '') : ''   // "Refazer" não apaga o que a pessoa escreveu
     };
     _syncProofSources();
     _markGen('espinha');
@@ -5660,6 +5661,100 @@ IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 
 // ── Provas: busca global, citação em português, dado que fecha a manchete ──
 // "Baseado no insumo": as provas saem só do material que a pessoa enviou (texto, link lido ou imagem transcrita)
+// Sem a data, a IA tratava como futuro o que já passou
+const _hojePrompt = () => `HOJE É ${new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}. Previsão com data que já passou não é futuro: escreva "a previsão era..." ou deixe fora. Se as fontes dão datas ou números diferentes para a mesma coisa, use a informação mais recente e diga de quando ela é.`;
+// ── OLHARES: os fatos são os mesmos, o olhar é de quem cria (guia em Estrategia/estudo-mesmos-fatos-varios-olhares.md) ──
+const FATOS_PRIMEIRO = `
+BUSQUE OS FATOS, NÃO A CONFIRMAÇÃO DE UMA TESE: o que aconteceu, quem viveu isso, quem discorda, o que surpreende e o que ainda não se sabe. Se houver versões diferentes, traga as duas. Fato que contraria a headline também vale.
+GENTE ANTES DE TRÂMITE: pelo menos uma prova mostra o efeito na vida das pessoas (quem ganhou, quem perdeu, o que mudou no dia a dia). Reunião, decreto e relatório só entram se forem a própria notícia.
+Traga a SITUAÇÃO MAIS RECENTE: confira como o assunto está hoje, não só como estava quando virou notícia.
+Wikipédia não é fonte: use-a só para achar a fonte original.
+`;
+function _promptOlhares(t, h, provas) {
+  const fatos = provas.map(p => `${p.id}) ${p.dado} (${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n');
+  return `Você é um editor curioso. A pesquisa já foi feita. Leia os fatos e descubra o que ELES têm a dizer. Não parta de uma lição pronta.
+${_hojePrompt()}
+
+TEMA: ${t.tema_central}
+HEADLINE JÁ ESCOLHIDA: "${h.l1} / ${h.l2}"
+TOM: ${S.tom}
+FATOS PESQUISADOS:
+${fatos || 'nenhum: use só o material abaixo'}
+OUTROS FATOS JÁ LEVANTADOS: ${(t.evidencias || []).join(' | ')}
+MATERIAL DO AUTOR: "${(S.insumoFinal || S.insumo || '').substring(0, 2500)}"
+
+ANTES DE ESCREVER, responda para você, sobre ESTE assunto:
+- O que aconteceu, e o que ainda não se sabe?
+- Quem discorda de quem? Os dois lados estão aqui?
+- Alguém sofreu com isso?
+- O que surpreende ou incomoda?
+
+OLHAR é o jeito de contar a mesma história. Pode ser humano, técnico, crítico, de memória, de bastidor, de debate, prático, ou outro que os fatos peçam. O assunto não decide a emoção: cabe leveza, tristeza, indignação ou dúvida, desde que esteja nos fatos.
+Traga 3 olhares bem diferentes entre si, do mais forte para o mais fraco. Diferentes no fato que ganha destaque, não só nas palavras. Só entra olhar que os fatos sustentam: se der só 2, traga 2.
+Para cada um:
+- "nome": 2 a 4 palavras simples, completando "o olhar..." (ex.: "de quem estava lá", "técnico").
+- "fato": o fato que puxa esse olhar, 1 frase curta, só com o que está no material.
+- "pergunta": a pergunta sincera que ele deixa em quem lê, máx. 16 palavras, como se fala numa conversa. A resposta não é óbvia e muda de pessoa para pessoa. Fale da vida, não do trâmite.
+- "aplicacao": onde isso encosta na vida de quem para para ler ESTE assunto (memória, casa, cidade, escolha, trabalho), 1 ou 2 frases. Não leve para negócio ou carreira se o assunto não for esse. Se for forçado, fique no próprio assunto.
+- "direcao": a ordem de contar a história por esse olhar, em 4 ou 5 movimentos curtos (até 18 palavras cada), um por linha (separe com \\n), cada um começando com um rótulo em português e dois-pontos (ex.: "Abertura: ..."). O último prepara a pergunta.
+- "nao_afirmar": o que os fatos NÃO permitem dizer, 1 frase curta.
+
+Comum a todos:
+- "hook": a cena ou tensão concreta que abre a história, 2 frases. Se há um caso com nome, é o caso.
+- "mecanismo": como isso aconteceu, 2 a 3 frases, só com causas que as fontes apontam. Se ninguém explicou, diga que não se sabe.
+- "cuidado": se alguém sofreu com isso ou se há versões em disputa, 1 frase dizendo o que respeitar ao contar. Senão, "".
+
+NUNCA invente dados. ${REGRA_CONTAGEM}
+PROIBIDO: motivação, causa, intenção ou sentimento que ninguém declarou, e a dor de alguém como lição de negócio.
+
+Responda SOMENTE com JSON:
+{"hook":"","mecanismo":"","cuidado":"","olhares":[{"nome":"","fato":"","pergunta":"","aplicacao":"","direcao":"","nao_afirmar":""}]}`;
+}
+// O que a pessoa escreveu vale mais que o olhar sugerido: vai no fim do pedido, onde pesa mais
+function _regraMeuOlhar() {
+  const meu = (S.espinha?.meuOlhar || '').trim();
+  return meu ? `
+
+O MAIS IMPORTANTE: quem assina este carrossel escreveu o olhar dele: "${meu.slice(0, 800)}"
+- É ISSO que o carrossel conta. A primeira "virada" e o primeiro parágrafo abrem com a cena ou a ideia do autor, não com a notícia. A headline da capa só apresenta o assunto. O olhar volta no último bloco, e "entrega" e "conclusao" nascem dele. Se alguém ler o texto e não reconhecer esse olhar, está errado.
+- Os fatos pesquisados entram para dar chão a ele, não para tomar o lugar. Corte o fato que não conversa com esse olhar.
+- Aproveite as cenas e as palavras do autor. O que ele viveu entra como relato dele, em primeira pessoa e no máximo em 2 frases do carrossel ("Dou aula à noite e vejo..."). Não aumente, não generalize para todo mundo e não crie detalhes que ele não contou.
+- Se os fatos contrariam o autor, mostre com honestidade.` : '';
+}
+function _limparOlhares(lista) {
+  return (Array.isArray(lista) ? lista : []).map(o => Object.fromEntries(
+    ['nome', 'fato', 'pergunta', 'aplicacao', 'direcao', 'nao_afirmar'].map(k => [k, Array.isArray(o?.[k]) ? o[k].join('\n') : String(o?.[k] || '').trim()])
+  )).filter(o => o.pergunta && o.direcao).slice(0, 3);
+}
+const _olharAtual = () => S.espinha?.olhares?.[S.espinha.olhar || 0] || null;
+function escolherOlhar(i) {
+  const e = S.espinha, o = e?.olhares?.[i];
+  if (!o) return;
+  Object.assign(e, { olhar: i, aplicacao: o.aplicacao, direcao: o.direcao });
+  const c = document.getElementById('canvas'), top = c.scrollTop;
+  renderEspinha(); c.scrollTop = top; autoSave();
+}
+function _olharesHtml(e) {
+  if (!e.olhares?.length) return '';   // carrosséis antigos não têm olhares
+  return `<div class="espinha-card olhares-card">
+      <div class="triagem-header"><div class="triagem-title">Escolha o olhar</div><div class="step-badge">ETAPA 3</div></div>
+      <div class="olhares-body">
+        <p class="olhares-nota">Os fatos são os mesmos. O olhar muda o jeito de contar e a pergunta que fica no final.</p>
+        <div class="olhares-lista" role="radiogroup" aria-label="Olhar da história">
+          ${e.olhares.map((o, i) => `<button type="button" role="radio" aria-checked="${i === (e.olhar || 0)}" class="olhar-opt ${i === (e.olhar || 0) ? 'active' : ''}" onclick="escolherOlhar(${i})">
+            <span class="olhar-nome">${_escHtml(o.nome || `Olhar ${i + 1}`)}</span>
+            <span class="olhar-perg">${_escHtml(o.pergunta)}</span>
+            <span class="olhar-fato">${_escHtml(o.fato)}</span>
+          </button>`).join('')}
+        </div>
+        ${e.cuidado ? `<p class="olhares-nota"><b>Cuidado ao contar:</b> ${_escHtml(e.cuidado)}</p>` : ''}
+        <label class="field-label" for="meu-olhar">O seu olhar (opcional)</label>
+        <textarea id="meu-olhar" rows="3" maxlength="800" oninput="S.espinha.meuOlhar = this.value" onchange="autoSave()" placeholder="O que você, que conhece esse assunto, enxerga aqui que os outros não enxergam?">${_escHtml(e.meuOlhar || '')}</textarea>
+        <p class="olhares-nota">Se você escrever, é isso que conduz o carrossel.</p>
+      </div>
+    </div>`;
+}
+
 function _promptProvasInsumo(tema, argumento, qtd) {
   const insumo = (S.insumoFinal || S.insumo || '').substring(0, 6000);
   const link = S.isUrl ? (S.sources || [])[0] : null;
@@ -5854,9 +5949,9 @@ function renderEspinha() {
   const sourcesForDisplay = [...allSources, ...proofSrcs];
   const srcHtml = sourcesForDisplay.length ? buildSourcesHtmlFromList(sourcesForDisplay) : buildSourcesHtml();
 
-  document.getElementById('canvas').innerHTML = `
+  document.getElementById('canvas').innerHTML = `${_olharesHtml(e)}
     <div class="espinha-card">
-      <div class="triagem-header"><div class="triagem-title">Espinha Dorsal</div><div class="step-badge">ETAPA 3</div></div>
+      <div class="triagem-header"><div class="triagem-title">Espinha Dorsal</div>${e.olhares?.length ? '' : '<div class="step-badge">ETAPA 3</div>'}</div>
       <table class="triagem-table">
         <tr><td style="${tdStyle}">Headline</td><td><strong>${h.l1}</strong><br>${h.l2}</td></tr>
         <tr><td style="${tdStyle}">Gancho</td><td>${e.hook}</td></tr>
@@ -5905,7 +6000,8 @@ function setProfundidade(val) { S.profundidade = val; initSidebar(); autoSave();
 
 // Todo o material das etapas anteriores, para o roteiro não perder profundidade
 function _roteiroContext() {
-  const t = S.triagem || {}, d = S.triagemDeep || {}, e = S.espinha || {}, h = S.selectedHeadline || {};
+  const t = S.triagem || {}, d = S.triagemDeep || {}, e = S.espinha || {}, h = S.selectedHeadline || {}, o = _olharAtual();
+  const meu = (e.meuOlhar || '').trim();
   const lista = _provasList().filter(p => p.uso !== 'fora');
   const provas = lista.length
     ? lista.map(p => `${p.id}) ${p.uso === 'card' ? '[CARD] ' : ''}${p.manchete_pt ? p.manchete_pt + ' → ' : ''}${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n')
@@ -5913,16 +6009,22 @@ function _roteiroContext() {
   return `HEADLINE (capa já definida, não repetir): "${h.l1} / ${h.l2}"
 Tom: ${S.tom} | Funil: ${t.funil_detectado || S.funil}
 Tema: ${t.tema_central}
-Transformação: ${t.transformacao}
+${o ? '' : `Transformação: ${t.transformacao}
 Fricção central: ${t.friccao_central}
 Ângulo: ${t.angulo_narrativo}
-${d.publico_alvo ? `Público: ${d.publico_alvo}\nObjeção: ${d.objecao_principal}\nGancho emocional: ${d.gancho_emocional}\n` : ''}
+`}${d.publico_alvo ? `Público: ${d.publico_alvo}\nObjeção: ${d.objecao_principal}\nGancho emocional: ${d.gancho_emocional}\n` : ''}
 ESPINHA DORSAL
-Hook: ${e.hook}
-Mecanismo: ${e.mecanismo}
-Aplicação: ${e.aplicacao}
-Direção (arco narrativo): ${e.direcao}${e.leva ? `\nO que a pessoa leva (guia o texto inteiro e o final): ${e.leva}` : ''}
-
+${meu ? '' : `Hook: ${e.hook}
+`}Mecanismo: ${e.mecanismo}
+${meu ? 'Direção: monte a ordem da história a partir do OLHAR DO AUTOR, abaixo.' : `Aplicação: ${e.aplicacao}
+Direção (arco narrativo): ${e.direcao}`}${e.leva ? `\nO que a pessoa leva (guia o texto inteiro e o final): ${e.leva}` : ''}
+${o ? `
+O OLHAR DESTA HISTÓRIA
+${meu ? `OLHAR DO AUTOR, com as palavras dele: "${meu.slice(0, 800)}"` : `Olhar: ${o.nome}
+Fato que puxa: ${o.fato}
+Pergunta que ele deixa: ${o.pergunta}
+Não afirmar: ${o.nao_afirmar || 'nada além dos fatos'}`}
+${e.cuidado ? `Cuidado com o assunto: ${e.cuidado}\n` : ''}` : ''}
 PROVAS (dados reais pesquisados):
 ${provas}
 
@@ -5937,7 +6039,10 @@ const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
 - Texto editorial, específico e verificável: nomes, datas, números e fontes vindos das PROVAS e do INSUMO. NUNCA invente dados.
 - ${REGRA_CONTAGEM}
 - LINGUAGEM: palavras do dia a dia, como numa conversa. PROIBIDO linguagem de consultoria ou metáfora técnica ("calibração", "dado de navegação", "assimetria estrutural", "resiliência", "redesenhar", "posicionamento") quando existe um jeito simples de dizer. Não explique o que a história "mostra" ou "prova": conte o que aconteceu. Não atribua sentimento ou intenção a ninguém sem fonte. Não complete o que o material não diz ("consecutivos", "pela primeira vez", "o maior").
+- O OLHAR (quando houver) conduz do começo ao fim: decide o que vem primeiro e que fato ganha espaço. Ele nunca muda, esconde ou exagera um fato. Se há versões diferentes, conte as duas. Opinião do autor aparece como leitura do perfil, não como fato.
+- SEM MORAL NO MEIO: o bloco termina num fato, não numa lição. PROIBIDO "diz muito sobre", "o primeiro passo é", "isso importa para entender", "o padrão é o mesmo" e parecidos.
 - REGRA E ÓRGÃO CERTOS: norma, lei ou conselho só entra se valer para a profissão ou o setor da história. Regra do Conselho de Medicina não vale para fisioterapeuta, dentista ou psicólogo. Na dúvida, deixe fora.
+- PROVA NO LUGAR: cada fonte sustenta só o que ela diz. Não estique uma matéria para apoiar outra ideia, nem use o nome do veículo para dar peso à sua opinião.
 - Inclua ressalvas honestas quando as evidências tiverem limites ou divergências.
 - ATRIBUIÇÃO COM NOME: toda afirmação apoiada em fonte diz QUEM afirma (instituição, veículo, empresa ou pessoa, como nas PROVAS). PROIBIDO atribuir sem nome: "especialistas apontam", "segundo especialistas", "análise de especialistas", "estudos mostram", "pesquisas indicam", "dados revelam", "muitos acreditam". Sem fonte com nome, a frase vira leitura do próprio perfil (afirmação direta) ou sai do texto.
 - CASO CONCRETO: se o INSUMO traz um caso (marca, empresa, pessoa ou evento com nome), ele é o fio da história e aparece pelo nome em pelo menos 2 blocos, não só na abertura. O tema geral é explicado ATRAVÉS do caso; nunca use a notícia só como isca.
@@ -6059,19 +6164,17 @@ O FINAL DO CARROSSEL ("a história volta para você"). Quem chegou até aqui já
 - "alternativa": o mesmo final por OUTRO caminho, com os mesmos campos.
 REGRAS DO FINAL:
 - TESTE: se a frase couber em outro post, está errada. Reescreva até ela só servir para esta história.
+- O FINAL NASCE DO OLHAR: a pergunta do olhar é o ponto de partida. Reescreva com outras palavras, no lugar certo da conversa; não copie. O final continua no assunto dessa pergunta: olhares diferentes precisam chegar a finais diferentes. A entrega acrescenta uma ideia, não resume o que já foi contado.
+- LEITOR DESCONFIADO: se ele diria "estão me enrolando" ou "isso é frase motivacional", volte ao fato.
+- VARIE A FORMA: não comece com "Olhe para" nem use sempre a pergunta "O que você...". Pode ser uma afirmação, um gesto ou uma imagem. Principal e alternativa têm formas diferentes.
+- Não leve para negócio, carreira ou redes sociais se o assunto não for esse. Pode ficar na memória, na casa, na cidade ou no próprio assunto.
 - FALA SIMPLES: leia em voz alta, como quem conversa no balcão. Uma ideia por frase, e quem lê entende de primeira. Se precisar explicar, troque. PROIBIDO metáfora abstrata ("a porta que te fecharam", "virou combustível", "é um dado"), conselho vago e a fórmula "X pode ser exatamente o que falta para Y".
-- COISA CONCRETA: a conclusao cita algo que dá para ver ou fazer na vida de quem lê (uma foto, um cliente, um post, o cardápio, a agenda, um dia da semana). Uma pergunta só, curta.
-- O "leva" da espinha é ideia, não texto pronto: não copie para a conclusao.
+- COISA CONCRETA: a conclusao cita algo que dá para ver ou fazer na vida de quem lê (um lugar, um objeto, uma pessoa, um momento do dia). Uma pergunta só, curta.
 - A comparação precisa ser justa com o que aconteceu. Não trate como iniciante quem já tinha carreira, nem como vitória repentina o que veio de anos de trabalho.
 - Pode encorajar, desde que a força venha de um fato da história (o tempo, a perda, a volta, o treino). PROIBIDO frase de motivação solta ("acredite nos seus sonhos", "nunca desista", "você é capaz"), ditado e "siga para mais conteúdos".
 - Nunca diminua quem lê ("sua marquinha") nem adivinhe a vida da pessoa: use "talvez".
-- Tragédia, doença, crime ou conflito: use só "olhar", com respeito, sem comparar a dor com o negócio de ninguém, e deixe a "alternativa" com os campos vazios.
-- Só fatos que estão nas PROVAS, no INSUMO ou nos blocos. Vida íntima de alguém só entra se for o assunto da história e tiver fonte.
-EXEMPLOS (só para o tom). PROIBIDO reaproveitar as frases, perguntas ou cenas deles, mesmo que o assunto seja parecido: escreva outras, tiradas desta história.
-Atleta que voltou de lesão, espelho → entrega: "Em 2025, ele não tinha resultado para mostrar. Tinha uma cirurgia e uma recuperação. Talvez você esteja num ano desses: trabalhando muito e achando que não tem nada para postar." conclusao: "Esse ano também é história. Que parte do seu trabalho ninguém está vendo?"
-Marca global, espelho → entrega: "A empresa tem centenas de mercados para alinhar. Você talvez tenha um Instagram, uma embalagem e um cartão. A pergunta é a mesma: se eu tapar o seu nome, ainda dá para saber que é você?" conclusao: "Faça o teste com os seus três últimos posts."
-Marca global, conversa → conclusao: "Se a sua marca só pudesse ficar com uma coisa, qual você não trocaria?"
-Fisioterapeuta com vergonha de postar, passo → entrega: "Você não precisa falar como quem tem um milhão de seguidores. Hoje alguém saiu do seu consultório amarrando o próprio tênis de novo." conclusao: "Comece por aí. Sem o nome da pessoa, só com o que aconteceu."`;
+- Tragédia, doença, crime ou conflito: use "olhar" ou "conversa", com respeito. Não compare a dor com o negócio de ninguém nem use a tragédia como figura de linguagem.
+- Só fatos que estão nas PROVAS, no INSUMO ou nos blocos. Vida íntima de alguém só entra se for o assunto da história e tiver fonte.`;
 const _CLICHE_FIM = /\b(sig[ao]\b.{0,30}\b(mais|conte[úu]dos?|posts?|dicas)\b|para mais (conte[úu]dos?|posts?|dicas|casos)|acredite n[oa]s? (seus? sonhos?|voc[êe])|nunca desista|n[ãa]o desista dos? seus?|voc[êe] [ée] capaz|o c[ée]u [ée] o limite|saia da (sua )?zona de conforto|sua melhor vers[ãa]o|fa[çc]a acontecer|ningu[ée]m est[áa] vendo|tapar o seu nome|tr[êe]s [úu]ltimos posts|qual voc[êe] n[ãa]o trocaria|amarrando o pr[óo]prio t[êe]nis|gostou\?|curta e compartilhe)/i;
 
 const _FIM_CAMPOS = ['caminho', 'entrega_titulo', 'entrega', 'conclusao'];
@@ -6101,6 +6204,7 @@ async function runRoteiro() {
   const pf = PROFUNDIDADES[S.profundidade || 'padrao'];
   startStepLoading({ etapa: 1, total: 2, label: 'Escrevendo o roteiro', modo: 'roteiro', estSeg: 35 });
   const prompt = `Você é editor-chefe de um perfil editorial no Instagram. Escreva o TEXTO COMPLETO de um carrossel em blocos, a partir do material abaixo.
+${_hojePrompt()}
 
 ${_roteiroContext()}
 
@@ -6112,14 +6216,15 @@ ${FIM_REGRAS}
 - "fechamento": deixe "" (só use se a LINHA EDITORIAL DA MARCA mostrar que ela trabalha exatamente com esse assunto: 1 frase curta dizendo como ela ajuda, sem vender).
 - "cta": ${CTA_REGRA}
 - "cta_opcoes": 3 frases curtas de botão (máx. 7 palavras), ligadas a este assunto e diferentes entre si (enviar a alguém específico, salvar para um momento específico, responder algo).
-- "credito": deixe vazio (o sistema preenche).${_regraEditoria()}
+- "credito": deixe vazio (o sistema preenche).${_regraEditoria()}${_regraMeuOlhar()}
 
 Responda SOMENTE com JSON válido:
-{"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"caminho":"","entrega_titulo":"","entrega":"","conclusao":"","alternativa":{"caminho":"","entrega_titulo":"","entrega":"","conclusao":""},"fechamento":"","cta":"","cta_opcoes":["","",""],"credito":"","editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
+{${(S.espinha?.meuOlhar || '').trim() ? '"plano_do_olhar":"em 1 frase: como o olhar do autor abre o bloco 1, volta no último bloco e chega ao final",' : ''}"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"caminho":"","entrega_titulo":"","entrega":"","conclusao":"","alternativa":{"caminho":"","entrega_titulo":"","entrega":"","conclusao":""},"fechamento":"","cta":"","cta_opcoes":["","",""],"credito":"","editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
   try {
     const data = extractJSON(await callClaude(prompt, 5000, 4, 150000));
     if (!data.blocos?.length) throw new Error('O roteiro veio vazio. Tente novamente.');
     await finishStepLoading();
+    delete data.plano_do_olhar;
     _limparFinal(data);
     data.cta = _ctaSeguro(data.cta);
     data.ctaOpcoes = _ctaOpcoesLimpas(data.cta_opcoes, data.cta); delete data.cta_opcoes;
@@ -6350,7 +6455,7 @@ function _corpusRevisao() {
   const lista = _provasList();
   return [lista.map(p => `${p.manchete_pt} ${p.dado} ${p.fonte_data || ''}`).join(' '), S.insumoFinal || S.insumo || '',
     JSON.stringify(S.triagem || {}), JSON.stringify(S.triagemDeep || {}), (S.sources || []).map(x => `${x.titulo || ''} ${x.resumo || ''} ${x.gancho || ''}`).join(' '),
-    S.espinha ? `${S.espinha.hook} ${S.espinha.mecanismo} ${S.espinha.aplicacao} ${S.espinha.direcao}` : '',
+    S.espinha ? `${S.espinha.hook} ${S.espinha.mecanismo} ${S.espinha.aplicacao} ${S.espinha.direcao} ${S.espinha.meuOlhar || ''}` : '',
     `${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`].join(' ');
 }
 function _revisaoLocal(r) {
@@ -6382,6 +6487,7 @@ async function revisarRoteiro(opts = {}) {
   const provas = _provasList().filter(p => p.uso !== 'fora');
   const proib = _proibidosMarca();
   const prompt = `Você é revisor final de um carrossel editorial em português. NÃO reescreva o texto: só conserte erros pontuais, trocando o MÍNIMO de palavras.
+${_hojePrompt()}
 
 CONFIRA EM CADA CAMPO:
 1. Frase incompleta ou palavra faltando (ex.: "o diagnóstico costuma ser de — não de estética" → falta "posicionamento"). Complete com a palavra que o contexto pede.
@@ -6389,12 +6495,13 @@ CONFIRA EM CADA CAMPO:
 3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte. EXCEÇÃO: contagem de títulos ou vitórias que contradiz o INSUMO (ex.: "penta" quando ele diz tetra; "quinta vez" quando foi a quarta) está errada: corrija em TODOS os campos onde aparece. Quem é tetra hoje era tricampeão antes: isso está certo, não alerte.
 Em "alertas" entra só PROBLEMA que o autor precisa resolver. Se o trecho está confirmado, não escreva nada sobre ele.
 ${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Só o caso PRINCIPAL do carrossel (o que está na headline: "${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}") precisa aparecer em pelo menos 2 blocos; se não aparecer, alerte (não corrija). Casos secundários usados como exemplo (outras marcas citadas uma vez) são normais: não alerte sobre eles.
+ALÉM DOS FATOS: compare cada afirmação, principalmente em "entrega" e "conclusao", com as PROVAS, o INSUMO e as palavras do autor. Vilão, causa, intenção, consequência ou generalização ("todo", "só", "nunca", "sempre") que não está lá: troque só esse trecho pelo fato simples; se não der, alerte. Opinião ou pergunta apresentada como tal não é problema. CENA INVENTADA também conta: horário, lugar, pessoa, quantidade de gente ou situação concreta contada como acontecida (ex.: "o metrô lotado às 7h", "milhões de pessoas") que nem as fontes nem o autor contaram. Tire a cena e deixe só o que foi contado.
 ${r.entrega ? `6. ÚNICA EXCEÇÃO à regra de não reescrever: o campo "conclusao" (última frase). Pergunte: essa frase caberia num post sobre outro assunto? Alguém entende de primeira, ouvindo uma vez só? Se couber em outro post, se for abstrata ou enrolada (metáfora de porta, caminho, combustível, dado), ou se for frase de motivação solta ou "siga para mais", escreva outra em "final.conclusao" (máx. 24 palavras, falando com "você", tirada da entrega, citando algo concreto da vida de quem lê, sem fato novo) e diga o motivo. Se ela já é específica, deixe "final.conclusao" vazio.\n` : ''}
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
 PROVAS: ${provas.map(p => `${p.id}) ${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join(' | ') || 'nenhuma'}
-INSUMO (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 1200)}"
-NÚMEROS JÁ CONFIRMADOS NA PESQUISA: ${[...new Set(_numsDe(corpusRev))].slice(0, 120).join(', ') || 'nenhum'}
+INSUMO (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 2500)}"
+${(S.triagem?.evidencias || []).length ? `OUTROS FATOS LEVANTADOS: ${S.triagem.evidencias.join(' | ').slice(0, 1500)}\n` : ''}${S.espinha?.meuOlhar?.trim() ? `PALAVRAS DO AUTOR (opinião dele, pode aparecer como leitura do perfil): "${S.espinha.meuOlhar.trim().slice(0, 800)}"\n` : ''}NÚMEROS JÁ CONFIRMADOS NA PESQUISA: ${[...new Set(_numsDe(corpusRev))].slice(0, 120).join(', ') || 'nenhum'}
 ${locais.length ? `PONTOS JÁ DETECTADOS AUTOMATICAMENTE (confira e corrija se der): ${locais.map(a => `[${a.id}] "${a.trecho}" — ${a.motivo}`).join(' | ')}\n` : ''}
 CAMPOS (id: texto):
 ${campos.map(c => `${c.id}: ${c.texto}`).join('\n')}
