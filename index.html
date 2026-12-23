@@ -5617,7 +5617,7 @@ async function runEspinha() {
     // (antes a espinha inteira travava com "Resposta inválida da IA"; as provas podem ser buscadas no Roteiro)
     const _pedirProvas = async () => soInsumo
       ? extractJSON(await callClaude(_promptProvasInsumo(t.tema_central, historia, 4), 2000))
-      : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, historia, 4, `${FATOS_PRIMEIRO}${_hojePrompt()}\n`), 2600));
+      : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, historia, 4, `${FATOS_PRIMEIRO}${_fatosDaMarca()}${_hojePrompt()}\n`), 2600));
     let provasData;
     try { provasData = await _pedirProvas(); }
     catch (e1) {
@@ -5648,6 +5648,7 @@ async function runEspinha() {
       aplicacao: olhares[0].aplicacao,
       direcao: olhares[0].direcao,
       cuidado: String(estrutura.cuidado || '').trim(),
+      encaixe: estrutura.distante === true ? String(estrutura.encaixe || '').trim() : '',
       tema: t.tema_central, olhares, olhar: 0,
       meuOlhar: S.espinha?.tema === t.tema_central ? (S.espinha.meuOlhar || '') : ''   // "Refazer" não apaga o que a pessoa escreveu
     };
@@ -5670,6 +5671,31 @@ GENTE ANTES DE TRÂMITE: pelo menos uma prova mostra o efeito na vida das pessoa
 Traga a SITUAÇÃO MAIS RECENTE: confira como o assunto está hoje, não só como estava quando virou notícia.
 Wikipédia não é fonte: use-a só para achar a fonte original.
 `;
+// O mundo da marca: de onde ela olha e até onde está disposta a falar
+function _mundoMarca() {
+  const b = getActiveBrand() || {}, x = v => String(v || '').replace(/\s+/g, ' ').trim();
+  const linhas = [['Nicho', x(b.nicho)], ['Posicionamento', x(b.tagline)], ['Assuntos de que fala', x(b.territorios)], ['Linha editorial', x(b.linha).slice(0, 1500)], ['Não usa', _proibidosMarca().join(', ')]].filter(l => l[1]);
+  return linhas.some(l => l[0] !== 'Não usa' && l[0] !== 'Posicionamento') ? `MARCA QUE ASSINA: ${x(b.name)}\n${linhas.map(l => `- ${l[0]}: ${l[1]}`).join('\n')}` : '';
+}
+function _fatosDaMarca() {
+  const m = _mundoMarca();
+  return m ? `${m}\nSe existir, traga 1 prova que mostre onde este assunto encontra o mundo dessa marca. Se não existir, não force: as outras contam a história como ela é.\n` : '';
+}
+function _regraMarcaOlhar() {
+  const m = _mundoMarca();
+  return m ? `
+${m}
+A MARCA DECIDE DE ONDE SE OLHA E ATÉ ONDE SE VAI. Os fatos continuam os mesmos.
+- Os olhares nascem do encontro entre estes fatos e o que essa marca conhece e conversa com o público dela. Pergunte: o que alguém desse meio repara nesta história que os outros não reparam?
+- Se a linha editorial é aberta (fala de tudo), os olhares são livres.
+- Não vire propaganda: nada de citar a marca, o serviço ou o produto dela, nem dar conselho que os fatos não sustentam.
+- Respeite o que ela diz que NÃO fala. Nenhum olhar entra nisso.
+- Não force. Se só 1 ou 2 olhares ligam a história a esse mundo com naturalidade, traga só esses. Dor de alguém nunca vira gancho para o serviço da marca.
+- TESTE: lendo só as perguntas, dá para adivinhar a área dessa marca? Em pelo menos 1 olhar, a resposta precisa ser sim (menos na linha aberta). Se nenhum passar, a marca está distante do tema.
+- ORDEM: primeiro o olhar mais próximo do mundo da marca.
+- "distante": true SÓ quando nenhum olhar passou no TESTE, ou quando o tema entra em algo que a marca diz que não fala. O assunto pode ser de outra área e ainda assim combinar: se há 1 ligação natural, é false. "encaixe": só quando distante for true, 1 frase simples dizendo por quê; senão, "".
+` : '';
+}
 function _promptOlhares(t, h, provas) {
   const fatos = provas.map(p => `${p.id}) ${p.dado} (${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n');
   return `Você é um editor curioso. A pesquisa já foi feita. Leia os fatos e descubra o que ELES têm a dizer. Não parta de uma lição pronta.
@@ -5682,7 +5708,7 @@ FATOS PESQUISADOS:
 ${fatos || 'nenhum: use só o material abaixo'}
 OUTROS FATOS JÁ LEVANTADOS: ${(t.evidencias || []).join(' | ')}
 MATERIAL DO AUTOR: "${(S.insumoFinal || S.insumo || '').substring(0, 2500)}"
-
+${_regraMarcaOlhar()}
 ANTES DE ESCREVER, responda para você, sobre ESTE assunto:
 - O que aconteceu, e o que ainda não se sabe?
 - Quem discorda de quem? Os dois lados estão aqui?
@@ -5690,12 +5716,12 @@ ANTES DE ESCREVER, responda para você, sobre ESTE assunto:
 - O que surpreende ou incomoda?
 
 OLHAR é o jeito de contar a mesma história. Pode ser humano, técnico, crítico, de memória, de bastidor, de debate, prático, ou outro que os fatos peçam. O assunto não decide a emoção: cabe leveza, tristeza, indignação ou dúvida, desde que esteja nos fatos.
-Traga 3 olhares bem diferentes entre si, do mais forte para o mais fraco. Diferentes no fato que ganha destaque, não só nas palavras. Só entra olhar que os fatos sustentam: se der só 2, traga 2.
+Traga 3 olhares bem diferentes entre si, do mais forte para o mais fraco. Diferentes no fato que ganha destaque, não só nas palavras. Só entra olhar que os fatos sustentam: se der só 1 ou 2, traga menos.
 Para cada um:
 - "nome": 2 a 4 palavras simples, completando "o olhar..." (ex.: "de quem estava lá", "técnico").
 - "fato": o fato que puxa esse olhar, 1 frase curta, só com o que está no material.
 - "pergunta": a pergunta sincera que ele deixa em quem lê, máx. 16 palavras, como se fala numa conversa. A resposta não é óbvia e muda de pessoa para pessoa. Fale da vida, não do trâmite.
-- "aplicacao": onde isso encosta na vida de quem para para ler ESTE assunto (memória, casa, cidade, escolha, trabalho), 1 ou 2 frases. Não leve para negócio ou carreira se o assunto não for esse. Se for forçado, fique no próprio assunto.
+- "aplicacao": onde isso encosta na vida de quem para para ler ESTE assunto (memória, casa, cidade, escolha, trabalho), 1 ou 2 frases. Pense no público da marca, quando houver. Não leve para negócio ou carreira se nem o assunto nem a marca forem disso. Se for forçado, fique no próprio assunto.
 - "direcao": a ordem de contar a história por esse olhar, em 4 ou 5 movimentos curtos (até 18 palavras cada), um por linha (separe com \\n), cada um começando com um rótulo em português e dois-pontos (ex.: "Abertura: ..."). O último prepara a pergunta.
 - "nao_afirmar": o que os fatos NÃO permitem dizer, 1 frase curta.
 
@@ -5705,10 +5731,11 @@ Comum a todos:
 - "cuidado": se alguém sofreu com isso ou se há versões em disputa, 1 frase dizendo o que respeitar ao contar. Senão, "".
 
 NUNCA invente dados. ${REGRA_CONTAGEM}
-PROIBIDO: motivação, causa, intenção ou sentimento que ninguém declarou, e a dor de alguém como lição de negócio.
+SÓ O QUE ESTÁ ESCRITO ACIMA: não use o que você acha que sabe sobre pessoas, marcas ou lugares (rivalidade, títulos, passado, "nunca conseguiu"). Sua memória pode estar errada.
+PROIBIDO: metáfora de porta ou caminho, motivação, causa, intenção ou sentimento que ninguém declarou, e a dor de alguém como lição de negócio.
 
 Responda SOMENTE com JSON:
-{"hook":"","mecanismo":"","cuidado":"","olhares":[{"nome":"","fato":"","pergunta":"","aplicacao":"","direcao":"","nao_afirmar":""}]}`;
+{"hook":"","mecanismo":"","cuidado":"","distante":false,"encaixe":"","olhares":[{"nome":"","fato":"","pergunta":"","aplicacao":"","direcao":"","nao_afirmar":""}]}`;
 }
 // O que a pessoa escreveu vale mais que o olhar sugerido: vai no fim do pedido, onde pesa mais
 function _regraMeuOlhar() {
@@ -5747,6 +5774,7 @@ function _olharesHtml(e) {
             <span class="olhar-fato">${_escHtml(o.fato)}</span>
           </button>`).join('')}
         </div>
+        ${e.encaixe ? `<p class="olhares-nota"><b>Tema distante da sua marca:</b> ${_escHtml(e.encaixe)}</p>` : ''}
         ${e.cuidado ? `<p class="olhares-nota"><b>Cuidado ao contar:</b> ${_escHtml(e.cuidado)}</p>` : ''}
         <label class="field-label" for="meu-olhar">O seu olhar (opcional)</label>
         <textarea id="meu-olhar" rows="3" maxlength="800" oninput="S.espinha.meuOlhar = this.value" onchange="autoSave()" placeholder="O que você, que conhece esse assunto, enxerga aqui que os outros não enxergam?">${_escHtml(e.meuOlhar || '')}</textarea>
@@ -6040,6 +6068,7 @@ const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
 - ${REGRA_CONTAGEM}
 - LINGUAGEM: palavras do dia a dia, como numa conversa. PROIBIDO linguagem de consultoria ou metáfora técnica ("calibração", "dado de navegação", "assimetria estrutural", "resiliência", "redesenhar", "posicionamento") quando existe um jeito simples de dizer. Não explique o que a história "mostra" ou "prova": conte o que aconteceu. Não atribua sentimento ou intenção a ninguém sem fonte. Não complete o que o material não diz ("consecutivos", "pela primeira vez", "o maior").
 - O OLHAR (quando houver) conduz do começo ao fim: decide o que vem primeiro e que fato ganha espaço. Ele nunca muda, esconde ou exagera um fato. Se há versões diferentes, conte as duas. Opinião do autor aparece como leitura do perfil, não como fato.
+- SUA MEMÓRIA NÃO É FONTE: passado, títulos, rivalidades e feitos de alguém só entram se estiverem no material. Nunca escreva que alguém "nunca" fez algo sem fonte.
 - SEM MORAL NO MEIO: o bloco termina num fato, não numa lição. PROIBIDO "diz muito sobre", "o primeiro passo é", "isso importa para entender", "o padrão é o mesmo" e parecidos.
 - REGRA E ÓRGÃO CERTOS: norma, lei ou conselho só entra se valer para a profissão ou o setor da história. Regra do Conselho de Medicina não vale para fisioterapeuta, dentista ou psicólogo. Na dúvida, deixe fora.
 - PROVA NO LUGAR: cada fonte sustenta só o que ela diz. Não estique uma matéria para apoiar outra ideia, nem use o nome do veículo para dar peso à sua opinião.
@@ -6167,7 +6196,7 @@ REGRAS DO FINAL:
 - O FINAL NASCE DO OLHAR: a pergunta do olhar é o ponto de partida. Reescreva com outras palavras, no lugar certo da conversa; não copie. O final continua no assunto dessa pergunta: olhares diferentes precisam chegar a finais diferentes. A entrega acrescenta uma ideia, não resume o que já foi contado.
 - LEITOR DESCONFIADO: se ele diria "estão me enrolando" ou "isso é frase motivacional", volte ao fato.
 - VARIE A FORMA: não comece com "Olhe para" nem use sempre a pergunta "O que você...". Pode ser uma afirmação, um gesto ou uma imagem. Principal e alternativa têm formas diferentes.
-- Não leve para negócio, carreira ou redes sociais se o assunto não for esse. Pode ficar na memória, na casa, na cidade ou no próprio assunto.
+- Não leve para negócio, carreira ou redes sociais se nem o assunto nem a marca forem disso. Pode ficar na memória, na casa, na cidade ou no próprio assunto.
 - FALA SIMPLES: leia em voz alta, como quem conversa no balcão. Uma ideia por frase, e quem lê entende de primeira. Se precisar explicar, troque. PROIBIDO metáfora abstrata ("a porta que te fecharam", "virou combustível", "é um dado"), conselho vago e a fórmula "X pode ser exatamente o que falta para Y".
 - COISA CONCRETA: a conclusao cita algo que dá para ver ou fazer na vida de quem lê (um lugar, um objeto, uma pessoa, um momento do dia). Uma pergunta só, curta.
 - A comparação precisa ser justa com o que aconteceu. Não trate como iniciante quem já tinha carreira, nem como vitória repentina o que veio de anos de trabalho.
@@ -6495,7 +6524,7 @@ CONFIRA EM CADA CAMPO:
 3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte. EXCEÇÃO: contagem de títulos ou vitórias que contradiz o INSUMO (ex.: "penta" quando ele diz tetra; "quinta vez" quando foi a quarta) está errada: corrija em TODOS os campos onde aparece. Quem é tetra hoje era tricampeão antes: isso está certo, não alerte.
 Em "alertas" entra só PROBLEMA que o autor precisa resolver. Se o trecho está confirmado, não escreva nada sobre ele.
 ${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Só o caso PRINCIPAL do carrossel (o que está na headline: "${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}") precisa aparecer em pelo menos 2 blocos; se não aparecer, alerte (não corrija). Casos secundários usados como exemplo (outras marcas citadas uma vez) são normais: não alerte sobre eles.
-ALÉM DOS FATOS: compare cada afirmação, principalmente em "entrega" e "conclusao", com as PROVAS, o INSUMO e as palavras do autor. Vilão, causa, intenção, consequência ou generalização ("todo", "só", "nunca", "sempre") que não está lá: troque só esse trecho pelo fato simples; se não der, alerte. Opinião ou pergunta apresentada como tal não é problema. CENA INVENTADA também conta: horário, lugar, pessoa, quantidade de gente ou situação concreta contada como acontecida (ex.: "o metrô lotado às 7h", "milhões de pessoas") que nem as fontes nem o autor contaram. Tire a cena e deixe só o que foi contado.
+ALÉM DOS FATOS: compare cada afirmação, principalmente em "entrega" e "conclusao", com as PROVAS, o INSUMO e as palavras do autor. Vilão, causa, intenção, consequência, passado de uma pessoa ("nunca foi campeão", "ex-rival") ou generalização ("todo", "só", "nunca", "sempre") que não está lá: troque só esse trecho pelo fato simples; se não der, alerte. Opinião ou pergunta apresentada como tal não é problema. CENA INVENTADA também conta: horário, lugar, pessoa, quantidade de gente ou situação concreta contada como acontecida (ex.: "o metrô lotado às 7h", "milhões de pessoas") que nem as fontes nem o autor contaram. Tire a cena e deixe só o que foi contado.
 ${r.entrega ? `6. ÚNICA EXCEÇÃO à regra de não reescrever: o campo "conclusao" (última frase). Pergunte: essa frase caberia num post sobre outro assunto? Alguém entende de primeira, ouvindo uma vez só? Se couber em outro post, se for abstrata ou enrolada (metáfora de porta, caminho, combustível, dado), ou se for frase de motivação solta ou "siga para mais", escreva outra em "final.conclusao" (máx. 24 palavras, falando com "você", tirada da entrega, citando algo concreto da vida de quem lê, sem fato novo) e diga o motivo. Se ela já é específica, deixe "final.conclusao" vazio.\n` : ''}
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
