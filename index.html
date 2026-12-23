@@ -5216,9 +5216,8 @@ REGRAS CRÍTICAS para "evidencias":
 Retorne APENAS este JSON válido (sem markdown):
 {"transformacao":"o que mudou/está em jogo","friccao_central":"tensão real","angulo_narrativo":"leitura mais forte","evidencias":["argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)","argumento real com fonte (Fonte: Nome)"],"funil_detectado":"topo|meio|fundo","tema_central":"até 10 palavras","fontes":[{"titulo":"título real da página","veiculo":"nome do site","url":"url_exata_da_busca","data":"mês/ano da publicação","relevancia":"Alta|Média"}]}`;
     try {
-      const res = await callClaudeWithSearch(prompt, 1500, 4, SEARCH_TRIAGEM);
+      const data = await _pedirJSON(() => callClaudeWithSearch(prompt, 2200, 4, SEARCH_TRIAGEM));
       await finishStepLoading();
-      const data = extractJSON(res);
       S.triagem = data;
       if (data.fontes?.length) S.sources = _relevanciaFontes(data.fontes);
       // A notícia escolhida em "Em alta agora" continua como primeira fonte
@@ -5250,7 +5249,7 @@ Retorne APENAS este JSON (sem markdown):
 {"transformacao":"o que mudou/está em jogo","friccao_central":"tensão real","angulo_narrativo":"leitura mais forte","evidencias_insumo":["evidência real do insumo (Fonte: ${fonteNome})"],"funil_detectado":"topo|meio|fundo","tema_central":"até 10 palavras"}`;
 
     try {
-      const analise = extractJSON(await callClaude(promptAnalise, 900));
+      const analise = await _pedirJSON(() => callClaude(promptAnalise, 1200));
       await finishStepLoading();
       // Normalize: ensure evidencias exists for renderTriagem
       analise.evidencias = analise.evidencias_insumo || analise.evidencias || [];
@@ -5554,7 +5553,7 @@ FATOS CONFIRMADOS: ${[...(t.evidencias || []), ...((S.sources || []).map(f => f.
 IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
 {"angulo_selecionado":"1 frase","headlines":[{"num":1,"natureza":"reenquadramento","l1":"","l2":""}]}`;
   try {
-    const data = extractJSON(await callClaude(prompt, 1200));
+    const data = await _pedirJSON(() => callClaude(prompt, 1600));
     await finishStepLoading();
     S.headlines = data.headlines; S.headlineAngle = data.angulo_selecionado;
     _marcarHeadlinesSemFonte();
@@ -5635,7 +5634,7 @@ async function runEspinha() {
 
     // ── Etapa 2: os olhares que esses fatos sustentam, cada um com a sua ordem de contar ──
     startStepLoading({ etapa: 2, total: 2, label: 'Procurando os olhares da história', modo: 'estrutura', estSeg: 22 });
-    const estrutura = extractJSON(await callClaude(_promptOlhares(t, h, provas), 3200));
+    const estrutura = await _pedirJSON(() => callClaude(_promptOlhares(t, h, provas), 3200));
     const olhares = _limparOlhares(estrutura.olhares);
     if (!olhares.length) throw new Error('Não consegui montar os olhares desta história. Tente de novo.');
     await finishStepLoading();
@@ -6250,7 +6249,7 @@ ${FIM_REGRAS}
 Responda SOMENTE com JSON válido:
 {${(S.espinha?.meuOlhar || '').trim() ? '"plano_do_olhar":"em 1 frase: como o olhar do autor abre o bloco 1, volta no último bloco e chega ao final",' : ''}"objetivo":"objetivo do post em até 8 palavras","razao_viral":"por que esse conteúdo prende, em 1 frase","blocos":[{"virada":"","paragrafos":[{"destaque":"","manchete":"","texto":"","prova":""}]}],"caminho":"","entrega_titulo":"","entrega":"","conclusao":"","alternativa":{"caminho":"","entrega_titulo":"","entrega":"","conclusao":""},"fechamento":"","cta":"","cta_opcoes":["","",""],"credito":"","editoria":"","editoria_sujeito":"","editoria_opcoes":["","",""]}`;
   try {
-    const data = extractJSON(await callClaude(prompt, 5000, 4, 150000));
+    const data = await _pedirJSON(() => callClaude(prompt, 5000, 4, 150000));
     if (!data.blocos?.length) throw new Error('O roteiro veio vazio. Tente novamente.');
     await finishStepLoading();
     delete data.plano_do_olhar;
@@ -14725,7 +14724,29 @@ function extractJSON(text) {
   if (start !== -1 && end !== -1 && end > start) {
     try { return JSON.parse(text.slice(start, end + 1)); } catch {}
   }
-  throw new Error('Resposta inválida da IA. Tente novamente.');
+  // Resposta com busca chega em pedaços: a emenda pode pôr quebra de linha dentro de uma frase, o que invalida o JSON
+  if (start !== -1 && end > start) {
+    try { return JSON.parse(_semQuebraEmFrase(text.slice(start, end + 1))); } catch {}
+  }
+  throw new Error(JSON_INVALIDO);
+}
+const JSON_INVALIDO = 'Resposta inválida da IA. Tente novamente.';
+function _semQuebraEmFrase(t) {
+  let out = '', dentro = false, escape = false;
+  for (const c of t) {
+    if (dentro && (c === '\n' || c === '\r' || c === '\t')) { out += ' '; escape = false; continue; }
+    out += c;
+    if (escape) escape = false;
+    else if (c === '\\') escape = true;
+    else if (c === '"') dentro = !dentro;
+  }
+  return out;
+}
+// Falha ocasional de formato: pede de novo uma vez antes de mostrar erro
+async function _pedirJSON(pedir) {
+  try { return extractJSON(await pedir()); }
+  catch (e) { if (e.message !== JSON_INVALIDO) throw e; }
+  return extractJSON(await pedir());
 }
 
 // ── Fetch with timeout helper ──
