@@ -2994,11 +2994,11 @@ body.mob-ed-open { overflow:hidden; }
     <span class="bc-sep">›</span>
   </div>
   <div class="bc-item">
-    <button class="bc-btn" id="bc-2" onclick="bcNavigate(2)">Headlines</button>
+    <button class="bc-btn" id="bc-2" onclick="bcNavigate(2)">Olhar</button>
     <span class="bc-sep">›</span>
   </div>
   <div class="bc-item">
-    <button class="bc-btn" id="bc-3" onclick="bcNavigate(3)">Espinha Dorsal</button>
+    <button class="bc-btn" id="bc-3" onclick="bcNavigate(3)">Headlines</button>
     <span class="bc-sep">›</span>
   </div>
   <div class="bc-item">
@@ -4540,9 +4540,9 @@ function isUrlInput(text) { return /^https?:\/\//i.test(text.trim()); }
 // ── STEP CONFIG ──
 const STEPS = [
   { title: 'Insumo', desc: 'Envie uma ideia, insight, texto, artigo, link ou uma imagem/infográfico. A partir disso, a gente encontra o tema e monta a história com você.' },
-  { title: 'Triagem', desc: 'Análise narrativa do insumo. Confirme para avançar às headlines.' },
-  { title: 'Headlines', desc: 'Escolha a capa do carrossel. Cada opção tem uma lógica de captura diferente.' },
-  { title: 'Espinha Dorsal', desc: 'Escolha o olhar da história e a profundidade do texto. Depois, gere o roteiro.' },
+  { title: 'Triagem', desc: 'Análise narrativa do insumo. Confirme para pesquisar os fatos e encontrar os olhares.' },
+  { title: 'Headlines', desc: 'Escolha a capa. As opções nascem dos fatos pesquisados e do olhar que você escolheu.' },
+  { title: 'Olhar', desc: 'Estes são os fatos. Escolha por qual olhar contar a história e a profundidade do texto. A capa e o roteiro nascem daqui.' },
   { title: 'Template', desc: 'Escolha o estilo visual do carrossel.' },
   { title: 'Carrossel', desc: 'Render final pronto para postar.' },
 ];
@@ -4679,9 +4679,9 @@ function initSidebar() {
     }, 50);
 
   } else if (S.step === 1) {
-    btn.textContent = 'Ok, gerar headlines →';
+    btn.textContent = 'Ok, encontrar os olhares →';
   } else if (S.step === 2) {
-    btn.textContent = 'Usar headline selecionada →';
+    btn.textContent = S.espinha ? 'Gerar roteiro →' : 'Ok, encontrar os olhares →';
     btn.disabled = !S.selectedHeadline;
     document.getElementById('sidebar-body').innerHTML = `
       <div>
@@ -4693,7 +4693,7 @@ function initSidebar() {
         </div>
       </div>`;
   } else if (S.step === 3) {
-    btn.textContent = 'Gerar roteiro →';
+    btn.textContent = 'Criar as headlines →';
     document.getElementById('sidebar-body').innerHTML = _profundidadeHtml('Define o volume de texto de cada card. Dá para mudar depois, no roteiro.');
   } else if (S.step === 3.2) {
     btn.textContent = 'Escolher visual →';
@@ -4823,7 +4823,7 @@ function setTom(val, el) {
 
 function updateDots() {
   updateBreadcrumb();
-  const stepInt = Math.floor(S.step); // 3.5 → 3, 4 → 4
+  const stepInt = { 3: 2, 2: 3 }[S.step] ?? Math.floor(S.step); // posição na ordem: olhar antes da headline; 3.5 → 3, 4 → 4
   for (let i = 0; i <= 4; i++) {
     ['dot-'+i, 'dot-m-'+i].forEach(id => {
       const d = document.getElementById(id);
@@ -5093,15 +5093,15 @@ async function handlePrimary() {
       await runTriagem();
     }
   } else if (S.step === 1) {
-    if (_reuseHeadlines()) return;
+    if (_reuseEspinha()) return;
     await sleep(1500); // small breathing room between steps
+    await runEspinha();
+  } else if (S.step === 3) {
+    if (_reuseHeadlines()) return;
     await runHeadlines();
   } else if (S.step === 2) {
     if (!S.selectedHeadline) { alert('Selecione uma headline.'); return; }
-    if (_reuseEspinha()) return;
-    await sleep(1500);
-    await runEspinha();
-  } else if (S.step === 3) {
+    if (!S.espinha) { await runEspinha(); return; }   // salvo na ordem antiga, antes de ter fatos e olhar
     if (_reuseRoteiro()) return;
     await runRoteiro();
   } else if (S.step === 3.2) {
@@ -5122,6 +5122,7 @@ async function handlePrimary() {
 
 function handleSecondary() {
   if (S.step === 2) { runHeadlines(); return; }
+  if (S.step === 3) { runEspinha(); return; }
   if (S.step === 3.2) { runRoteiro(); return; }
   if (S.step === 3.5) { S.step = S.roteiro ? 3.2 : 3; initSidebar(); S.roteiro ? renderRoteiro() : renderEspinha(); _salvarEtapa(); return; }
   if (S.step > 0) { S.step--; initSidebar(); renderStepCanvas(); _salvarEtapa(); }
@@ -5498,12 +5499,26 @@ Retorne APENAS este JSON (sem markdown):
 const _insumoAtual = () => S.insumoFinal || S.insumo || '';
 const _hlMarca = h => h ? [h.num, h.l1, h.l2] : null;
 function _genKey(etapa) {
-  if (etapa === 'headlines') return JSON.stringify([S.triagem, _insumoAtual(), S.tom]);
-  if (etapa === 'espinha') return JSON.stringify([_hlMarca(S.selectedHeadline), S.triagem, _insumoAtual(), S.tom]);
+  if (etapa === 'espinha') return JSON.stringify([S.triagem, _insumoAtual(), S.tom]);
+  if (etapa === 'headlines') return JSON.stringify([S.triagem, _insumoAtual(), S.tom, _olharAtual(), (S.espinha?.meuOlhar || '').trim()]);
   if (etapa === 'roteiro') return JSON.stringify([S.espinha, _hlMarca(S.selectedHeadline), S.triagem, S.triagemDeep, S.profundidade, S.tom]);
 }
 function _markGen(etapa) { S.genKeys = { ...(S.genKeys || {}), [etapa]: _genKey(etapa) }; }
-const _canReuse = etapa => !!(S.genKeys && S.genKeys[etapa] && S.genKeys[etapa] === _genKey(etapa));
+// Carrossel feito na ordem antiga (headline antes do olhar): a capa já escolhida continua valendo até a pessoa refazer
+function _ordemAntiga() {
+  if (!S.espinha || !S.headlines?.length) return false;
+  const k = S.genKeys?.espinha;
+  if (!k) return true;
+  try { return JSON.parse(k).length === 4; } catch { return true; }
+}
+function _canReuse(etapa) {
+  const k = S.genKeys?.[etapa];
+  if (_ordemAntiga()) {
+    if (etapa === 'headlines') return true;
+    if (etapa === 'espinha') { try { return JSON.stringify(JSON.parse(k).slice(1)) === _genKey('espinha'); } catch { return false; } }
+  }
+  return !!k && k === _genKey(etapa);
+}
 function _reuseHeadlines() {
   if (!S.headlines?.length || !_canReuse('headlines')) return false;
   S.step = 2; initSidebar(); renderHeadlines(); autoSave(); return true;
@@ -5517,7 +5532,7 @@ function _reuseRoteiro() {
   S.step = 3.2; initSidebar(); renderRoteiro(); autoSave(); return true;
 }
 
-// ── ETAPA 2 — HEADLINES ──
+// ── ETAPA 3 — HEADLINES (depois dos fatos e do olhar) ──
 // Contagem de títulos: a IA somava um a mais ("tetra" do insumo virava "penta")
 const REGRA_CONTAGEM = 'CONTAGENS: copie do material quantos títulos, vitórias, anos ou edições são. "Tetracampeão" já inclui a conquista mais recente: não some mais uma. Se o material diz tetra, nunca escreva penta. Antes da conquista mais recente, a pessoa tinha uma a menos. SEM VILÃO INVENTADO: recusa, regra ou derrota é contada como fato. Não transforme pessoa, empresa, instituição ou "o sistema" em inimigo se a fonte não diz. Não complete causa, consequência ou detalhe que o material não traz.';
 const _CAMPEAO = ['bi', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'enea', 'deca'];
@@ -5533,31 +5548,102 @@ function _titulosAMais(texto) {
   return [...new Set([..._plainText(texto || '').matchAll(_CAMPEAO_RE)].filter(m => nivel(m) > max).map(m => m[0]))];
 }
 
+// A capa nasce dos fatos já pesquisados e do olhar escolhido
+function _promptHeadlines(t) {
+  const e = S.espinha || {}, o = _olharAtual(), meu = (e.meuOlhar || '').trim();
+  const fatos = _provasList().filter(p => p.uso !== 'fora').map(p => `${p.id}) ${p.dado} (${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n');
+  const olhar = meu ? `OLHAR DE QUEM ASSINA, com as palavras dele: "${meu.slice(0, 800)}"`
+    : o ? `OLHAR ESCOLHIDO: ${o.nome}
+Fato que puxa: ${o.fato}
+Pergunta que fica no FINAL do carrossel: ${o.pergunta}
+Não afirmar: ${o.nao_afirmar || 'nada além dos fatos'}`
+    : `Fricção: ${t.friccao_central || ''}`;
+  return `Você escreve capas de carrossel para o Instagram. A pesquisa está pronta e o olhar da história já foi escolhido. Escreva 16 rascunhos de headline para a capa.
+${_hojePrompt()}
+
+TEMA: ${t.tema_central} | TOM: ${S.tom} | FUNIL: ${t.funil_detectado}
+FATOS PESQUISADOS:
+${fatos || 'nenhum: use só o material'}
+OUTROS FATOS JÁ LEVANTADOS: ${(t.evidencias || []).join(' | ').slice(0, 1500) || 'nenhum'}
+MATERIAL DO AUTOR (trecho): "${_insumoAtual().substring(0, 800)}"
+
+${olhar}
+${e.cuidado ? `Cuidado com o assunto: ${e.cuidado}\n` : ''}${_regrasMarca()}
+
+A CAPA ABRE ESSE OLHAR. ELA NÃO RESUME A NOTÍCIA.
+- Uma ideia só por capa. Linha 1 faz parar: a cena, o número ou o detalhe mais forte. Linha 2 abre uma dúvida que dá vontade de passar para o lado. Juntar vários fatos numa frase é resumo, não capa.
+- Pense numa pessoa contando isso para um amigo. O que ela diria primeiro?
+- Exemplo de tom, de OUTRO assunto (não copie a estrutura). Resumo fraco: "A padaria fechou em 2020 e reabriu em 2024: / ela voltou a vender pão." Capa: "A padaria da rua ficou quatro anos fechada:" / "o que faz alguém acender o mesmo forno de novo?"
+- Os 16 partem do olhar acima, por entradas diferentes: cena, número, contraste, detalhe pouco notado, pergunta, o lado de quem lê. ${meu ? 'Quem conhece o autor reconhece o olhar dele: pelo menos 5 capas falam do que ELE enxerga, não só da notícia.' : 'Pelo menos 5 mostram esse olhar com clareza; as outras não podem fugir dele.'}
+- No máximo 3 contam como a história termina (título, vitória, decisão final). Nas outras, o desfecho fica para dentro do carrossel.
+- A pergunta do final fica guardada: não a repita na capa. Outras perguntas são bem-vindas.
+- Não explique por que deu certo ou errado, nem diga o que a história "ensina". Dois fatos lado a lado não provam que um causou o outro.
+- O que a pessoa da notícia pensou, sentiu, decidiu ou fez fora dos fatos acima NÃO se sabe: não escreva. Nada de metáfora de porta que fecha ou abre.
+- Não troque um fato por uma palavra que muda o sentido (não competir não é estar parado). Não junte a um fato uma data ou um motivo que não está nele. Um lado defender algo não prova que o outro é contra.
+
+FORMATO: 2 linhas. Linha 1: termina "?" ou ":". Linha 2: termina ".", "?" ou "!" e completa a primeira. Até 10 palavras por linha, como se fala. Sem termo técnico nem número de lei. "natureza" é só o rótulo que melhor descreve a capa que você escreveu: reenquadramento, conflito oculto, contradição, ameaça/oportunidade, nomeação, diagnóstico cultural, inversão, mecanismo social. Escreva a capa primeiro e o rótulo depois; não force todos.
+CASO CONCRETO: se há um caso com nome (marca, empresa, pessoa, evento), TODAS citam o nome.
+VERDADE: só afirme como fato o que está escrito acima. O que não estiver vira pergunta, nunca fato. Proibido inventar reação ("virou meme", "gerou revolta"), sentimento, prazo, número ou desfecho. Sua memória não é fonte.
+${REGRA_CONTAGEM}
+
+"angulo_selecionado": o olhar que guiou as capas, em 1 frase simples.
+Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
+{"angulo_selecionado":"1 frase","headlines":[{"num":1,"natureza":"reenquadramento","l1":"","l2":""}]}`;
+}
+
+// Segunda leitura: quem confere não reescreve (reescrevendo, inventava). Só reprova o que os fatos não sustentam e ordena o resto
+function _promptConferirCapas(t, capas) {
+  const e = S.espinha || {}, o = _olharAtual(), meu = (e.meuOlhar || '').trim();
+  return `Você confere capas de carrossel antes de publicar. Você NÃO escreve capas: só reprova e ordena.
+
+FATOS (a única verdade disponível; sua memória não é fonte):
+${_provasList().filter(p => p.uso !== 'fora').map(p => `- ${p.dado}`).join('\n')}
+${(t.evidencias || []).map(x => `- ${x}`).join('\n').slice(0, 1500)}
+- Material do autor: "${_insumoAtual().substring(0, 800)}"
+OLHAR DA HISTÓRIA: ${meu ? `"${meu.slice(0, 800)}" (relato e opinião de quem assina: vale como dele, não como fato sobre a pessoa da notícia)` : o ? `${o.nome}. ${o.fato}` : t.friccao_central || ''}
+${o && !meu ? `Pergunta guardada para o final: ${o.pergunta}\n` : ''}
+CAPAS:
+${capas.map((h, i) => `${i + 1}. ${h.l1} / ${h.l2}`).join('\n')}
+
+REPROVE a capa que:
+- afirma algo que não está nos fatos: data trocada ou acrescentada, motivo, consequência, reação, medida ("dias", "a estação inteira"), generalização ("ninguém", "todo mundo") ou o que alguém pensou, sentiu, decidiu ou fez;
+- diz que um lado é contra só porque outro é a favor, ou que um fato causou o outro;
+- tem uma linha 2 que não conversa com a linha 1, ou não faz sentido lida em voz alta;
+- repete a pergunta guardada para o final, ou a ideia de outra capa melhor.
+PERGUNTA NÃO É AFIRMAÇÃO: "o que vem depois de uma cirurgia dessas?" está certa. Só reprove uma pergunta se ela for quase igual à guardada para o final ou se trouxer um fato falso dentro dela. Opinião clara de quem escreve também não é erro. Uma cena comum do dia a dia ("o despertador toca mais cedo") também não.
+
+ORDENE as aprovadas da mais forte para a mais fraca. Forte: faz parar, mostra o olhar, dá vontade de passar para o lado e soa como gente falando. Fraca: resume a notícia, junta vários fatos ou entrega como termina. No máximo 3 das 10 primeiras contam o desfecho.
+
+Responda SOMENTE com JSON:
+{"reprovadas":[{"n":0,"motivo":"até 8 palavras"}],"ordem":[0]}`;
+}
+function _aplicarConferencia(capas, conf) {
+  const fora = new Set((conf?.reprovadas || []).map(x => Number(x?.n)));
+  const boas = [...new Set((conf?.ordem || []).map(Number))].filter(n => capas[n - 1] && !fora.has(n));
+  capas.forEach((_, i) => { if (!fora.has(i + 1) && !boas.includes(i + 1)) boas.push(i + 1); });
+  return boas.slice(0, 10).map((n, i) => ({ ...capas[n - 1], num: i + 1 }));
+}
+
 async function runHeadlines() {
   document.getElementById('primary-btn').disabled = true;
-  startStepLoading({ etapa: 1, total: 1, label: 'Criando 10 headlines', modo: 'headlines', estSeg: 14 });
+  startStepLoading({ etapa: 1, total: 2, label: 'Rascunhando as capas', modo: 'headlines', estSeg: 11 });
   const t = S.triagem;
-  const prompt = `Copywriter viral Instagram. Gere 10 headlines para capa do carrossel.
-
-Tema: ${t.tema_central} | Tom: ${S.tom} | Funil: ${t.funil_detectado}
-Fricção: ${t.friccao_central}
-Insumo (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 800)}"
-
-REGRAS: 2 linhas. Linha 1: termina "?" ou ":". Linha 2: termina "." ou "!". Naturezas em ordem: reenquadramento, conflito oculto, implicação sistêmica, contradição, ameaça/oportunidade, nomeação, diagnóstico cultural, inversão, ambição de mercado, mecanismo social.
-CASO CONCRETO: se o insumo traz uma notícia ou um caso com nome (marca, empresa, pessoa, evento), TODAS as headlines citam o caso pelo nome na linha 1 ou na linha 2 (ex.: "A Caixa pagou R$ 3,5 milhões por um logo?"). O tema geral entra através do caso.
-VERDADE: só afirme como fato o que está no insumo ou nos FATOS CONFIRMADOS abaixo (o que aconteceu, números, prazos, resultado, reação do público). O que não estiver lá vira pergunta ("O atendimento mudou junto com o logo?") ou leitura assumida como opinião ("Logo novo sem mudança real é só maquiagem."), nunca fato. Proibido inventar reação ("virou meme", "gerou revolta"), prazo ("em 48 horas"), número ou desfecho ("o rebranding falhou").
-CAPA QUE PUXA A HISTÓRIA: pelo menos 4 das 10 juntam um fato, uma pergunta que só o carrossel responde e uma pessoa com quem quem lê se reconhece (ex.: "Medina passou um ano sem competir:" / "por que esse ano ajuda a explicar o tetra.").
-${REGRA_CONTAGEM}
-FATOS CONFIRMADOS: ${[...(t.evidencias || []), ...((S.sources || []).map(f => f.titulo).filter(Boolean))].slice(0, 10).map(x => String(x).replace(/\s+/g, ' ').slice(0, 220)).join(' | ') || 'só o insumo'}${_regrasMarca()}
-
-IMPORTANTE: Responda SOMENTE com o JSON abaixo, sem texto antes ou depois:
-{"angulo_selecionado":"1 frase","headlines":[{"num":1,"natureza":"reenquadramento","l1":"","l2":""}]}`;
+  const prompt = _promptHeadlines(t);
   try {
-    const data = await _pedirJSON(() => callClaude(prompt, 1600));
+    const data = await _pedirJSON(() => callClaude(prompt, 2000));
+    const capas = (Array.isArray(data.headlines) ? data.headlines : []).filter(h => h?.l1 && h?.l2);
+    if (!capas.length) throw new Error(JSON_INVALIDO);
     await finishStepLoading();
-    S.headlines = data.headlines; S.headlineAngle = data.angulo_selecionado;
+    startStepLoading({ etapa: 2, total: 2, label: 'Conferindo as capas com os fatos', modo: 'headlines', estSeg: 6 });
+    let finais = capas.slice(0, 10).map((h, i) => ({ ...h, num: i + 1 }));
+    try {
+      const conferidas = _aplicarConferencia(capas, extractJSON(await callClaude(_promptConferirCapas(t, capas), 900)));
+      if (conferidas.length >= 3) finais = conferidas;
+    } catch (e) { console.warn('Conferência das capas falhou, seguem os rascunhos:', e.message); }
+    await finishStepLoading();
+    S.headlines = finais; S.headlineAngle = data.angulo_selecionado;
     _marcarHeadlinesSemFonte();
-    S.selectedHeadline = null; _markGen('headlines'); S.step = 2; initSidebar(); renderHeadlines(); autoSave();
+    S.selectedHeadline = null; if (S.espinha) _markGen('espinha'); _markGen('headlines'); S.step = 2; initSidebar(); renderHeadlines(); autoSave();
   } catch(e) { stopStepLoading(); showError(e.message, handlePrimary); }
   document.getElementById('primary-btn').disabled = false;
 }
@@ -5600,10 +5686,10 @@ function selectHeadline(num) {
   initSidebar();
 }
 
-// ── ETAPA 3 — ESPINHA DORSAL ──
+// ── ETAPA 2 — FATOS E OLHAR (espinha dorsal) ──
 async function runEspinha() {
   document.getElementById('primary-btn').disabled = true;
-  const t = S.triagem; const h = S.selectedHeadline;
+  const t = S.triagem;
 
   try {
     // ── Etapa 1: os fatos. A pesquisa vem antes de qualquer conclusão ──
@@ -5611,7 +5697,7 @@ async function runEspinha() {
     startStepLoading(soInsumo
       ? { etapa: 1, total: 2, label: 'Separando os fatos do seu material', modo: 'estrutura', estSeg: 10 }
       : { etapa: 1, total: 2, label: 'Pesquisando os fatos', modo: 'busca', estSeg: 28 });
-    const historia = `entender a história da headline "${_plainText(`${h.l1} ${h.l2}`)}"`;
+    const historia = `entender o que aconteceu e o que ainda se discute em "${_plainText(t.tema_central)}"`;
     // Provas com resposta fora do formato: tenta de novo uma vez; se falhar, segue sem provas
     // (antes a espinha inteira travava com "Resposta inválida da IA"; as provas podem ser buscadas no Roteiro)
     const _pedirProvas = async () => soInsumo
@@ -5634,7 +5720,7 @@ async function runEspinha() {
 
     // ── Etapa 2: os olhares que esses fatos sustentam, cada um com a sua ordem de contar ──
     startStepLoading({ etapa: 2, total: 2, label: 'Procurando os olhares da história', modo: 'estrutura', estSeg: 22 });
-    const estrutura = await _pedirJSON(() => callClaude(_promptOlhares(t, h, provas), 3200));
+    const estrutura = await _pedirJSON(() => callClaude(_promptOlhares(t, provas), 3200));
     const olhares = _limparOlhares(estrutura.olhares);
     if (!olhares.length) throw new Error('Não consegui montar os olhares desta história. Tente de novo.');
     await finishStepLoading();
@@ -5695,13 +5781,12 @@ A MARCA DECIDE DE ONDE SE OLHA E ATÉ ONDE SE VAI. Os fatos continuam os mesmos.
 - "distante": true SÓ quando nenhum olhar passou no TESTE, ou quando o tema entra em algo que a marca diz que não fala. O assunto pode ser de outra área e ainda assim combinar: se há 1 ligação natural, é false. "encaixe": só quando distante for true, 1 frase simples dizendo por quê; senão, "".
 ` : '';
 }
-function _promptOlhares(t, h, provas) {
+function _promptOlhares(t, provas) {
   const fatos = provas.map(p => `${p.id}) ${p.dado} (${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n');
   return `Você é um editor curioso. A pesquisa já foi feita. Leia os fatos e descubra o que ELES têm a dizer. Não parta de uma lição pronta.
 ${_hojePrompt()}
 
 TEMA: ${t.tema_central}
-HEADLINE JÁ ESCOLHIDA: "${h.l1} / ${h.l2}"
 TOM: ${S.tom}
 FATOS PESQUISADOS:
 ${fatos || 'nenhum: use só o material abaixo'}
@@ -5742,7 +5827,7 @@ function _regraMeuOlhar() {
   return meu ? `
 
 O MAIS IMPORTANTE: quem assina este carrossel escreveu o olhar dele: "${meu.slice(0, 800)}"
-- É ISSO que o carrossel conta. A primeira "virada" e o primeiro parágrafo abrem com a cena ou a ideia do autor, não com a notícia. A headline da capa só apresenta o assunto. O olhar volta no último bloco, e "entrega" e "conclusao" nascem dele. Se alguém ler o texto e não reconhecer esse olhar, está errado.
+- É ISSO que o carrossel conta. A primeira "virada" e o primeiro parágrafo abrem com a cena ou a ideia do autor, não com a notícia. A capa já foi escolhida: não a repita nem a explique. O olhar volta no último bloco, e "entrega" e "conclusao" nascem dele. Se alguém ler o texto e não reconhecer esse olhar, está errado.
 - Os fatos pesquisados entram para dar chão a ele, não para tomar o lugar. Corte o fato que não conversa com esse olhar.
 - Aproveite as cenas e as palavras do autor. O que ele viveu entra como relato dele, em primeira pessoa e no máximo em 2 frases do carrossel ("Dou aula à noite e vejo..."). Não aumente, não generalize para todo mundo e não crie detalhes que ele não contou.
 - Se os fatos contrariam o autor, mostre com honestidade.` : '';
@@ -5763,9 +5848,9 @@ function escolherOlhar(i) {
 function _olharesHtml(e) {
   if (!e.olhares?.length) return '';   // carrosséis antigos não têm olhares
   return `<div class="espinha-card olhares-card">
-      <div class="triagem-header"><div class="triagem-title">Escolha o olhar</div><div class="step-badge">ETAPA 3</div></div>
+      <div class="triagem-header"><div class="triagem-title">Escolha o olhar</div><div class="step-badge">ETAPA 2</div></div>
       <div class="olhares-body">
-        <p class="olhares-nota">Os fatos são os mesmos. O olhar muda o jeito de contar e a pergunta que fica no final.</p>
+        <p class="olhares-nota">Os fatos são os mesmos. O olhar muda a capa, o jeito de contar e a pergunta que fica no final.</p>
         <div class="olhares-lista" role="radiogroup" aria-label="Olhar da história">
           ${e.olhares.map((o, i) => `<button type="button" role="radio" aria-checked="${i === (e.olhar || 0)}" class="olhar-opt ${i === (e.olhar || 0) ? 'active' : ''}" onclick="escolherOlhar(${i})">
             <span class="olhar-nome">${_escHtml(o.nome || `Olhar ${i + 1}`)}</span>
@@ -5978,9 +6063,9 @@ function renderEspinha() {
 
   document.getElementById('canvas').innerHTML = `${_olharesHtml(e)}
     <div class="espinha-card">
-      <div class="triagem-header"><div class="triagem-title">Espinha Dorsal</div>${e.olhares?.length ? '' : '<div class="step-badge">ETAPA 3</div>'}</div>
+      <div class="triagem-header"><div class="triagem-title">Espinha Dorsal</div>${e.olhares?.length ? '' : '<div class="step-badge">ETAPA 2</div>'}</div>
       <table class="triagem-table">
-        <tr><td style="${tdStyle}">Headline</td><td><strong>${h.l1}</strong><br>${h.l2}</td></tr>
+        ${h ? `<tr><td style="${tdStyle}">Headline</td><td><strong>${h.l1}</strong><br>${h.l2}</td></tr>` : ''}
         <tr><td style="${tdStyle}">Gancho</td><td>${e.hook}</td></tr>
         <tr><td style="${tdStyle}">Mecanismo</td><td>${e.mecanismo}</td></tr>
         <tr><td style="${tdStyle}">Prova</td><td>${provasHtml}</td></tr>
@@ -15209,7 +15294,6 @@ async function getFreshAuthToken(force = false) {
 // ══════════════════════════════════════════════
 let saveTimer = null;
 let activeSessionId = null; // ID of current session in Supabase — always update same record
-const STEP_LABELS = ['Insumo','Triagem','Headlines','Espinha','Template','Carrossel'];
 
 function getSessionSnapshot() {
   // Capture current state — exclude large image data to keep size small
@@ -16253,14 +16337,14 @@ function showStepNavigator(snap) {
   // Determine which steps are available
   const steps = [
     { num: 1, name: 'Triagem', key: 'triagem', preview: snap.triagem?.tema_central || '' },
+    { num: 3, name: 'Olhar', key: 'espinha', preview: snap.espinha?.olhares?.[snap.espinha.olhar || 0]?.pergunta || snap.espinha?.hook || '' },
     { num: 2, name: 'Headlines', key: 'headlines', preview: snap.headlines?.[0] ? `${snap.headlines[0].l1} ${snap.headlines[0].l2}` : '' },
-    { num: 3, name: 'Espinha Dorsal', key: 'espinha', preview: snap.espinha?.hook || '' },
     { num: 4, name: 'Carrossel', key: 'cards', preview: (snap.cards?.length || snap.renderCards?.length) ? `${(snap.cards || snap.renderCards).length} cards gerados` : '' },
   ];
 
   const currentStep = snap.step || 1;
 
-  const stepsHtml = steps.map(s => {
+  const stepsHtml = steps.map((s, pos) => {
     const hasData = s.key === 'cards'
       ? ((snap.cards?.length || snap.renderCards?.length || 0) > 0)
       : !!snap[s.key];
@@ -16269,7 +16353,7 @@ function showStepNavigator(snap) {
     const previewText = s.preview ? `<div class="history-step-preview">${s.preview}</div>` : '';
 
     return `<div class="history-step-item ${cls}" onclick="${hasData ? `navigateToStep(${s.num})` : ''}">
-      <div class="history-step-num">${s.num}</div>
+      <div class="history-step-num">${pos + 1}</div>
       <div class="history-step-info">
         <div class="history-step-name">${s.name}</div>
         ${previewText}
@@ -16535,10 +16619,11 @@ function bindHistoryEvents() {
 
 
 // ── BREADCRUMB NAVIGATION ──
-const BC_LABELS = ['Insumo','Triagem','Headlines','Espinha Dorsal','Template','Carrossel'];
 
-// Posição de cada botão do breadcrumb → etapa real (S.step)
-const BC_STEPS = [0, 1, 2, 3, 3.2, 3.5, 4];
+// Posição de cada botão do breadcrumb → etapa real (S.step).
+// Os números são nomes, não ordem: 3 = fatos e olhar, 2 = headlines. O olhar vem ANTES da headline.
+// Eles não foram renumerados para os carrosséis já salvos continuarem abrindo no lugar certo.
+const BC_STEPS = [0, 1, 3, 2, 3.2, 3.5, 4];
 
 function updateBreadcrumb() {
   const curIdx = BC_STEPS.indexOf(S.step);
@@ -16554,9 +16639,11 @@ function updateBreadcrumb() {
 function bcNavigate(idx) {
   const targetStep = BC_STEPS[idx];
   // Only navigate to completed steps
-  if (targetStep == null || targetStep >= S.step) return;
+  if (targetStep == null || idx >= BC_STEPS.indexOf(S.step)) return;
   if (targetStep === 0) { resetAll(); return; }
   if (targetStep === 3.2 && !S.roteiro) return;
+  if (targetStep === 2 && !S.headlines?.length) return;
+  if (targetStep === 3 && !S.espinha) return;
   S.step = targetStep;
   initSidebar();
   renderStepCanvas();
