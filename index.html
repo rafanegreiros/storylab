@@ -7352,6 +7352,9 @@ function _buildCardsV2(items, tpl, b) {
     fitCardText(card); _limitTitleLines(card);
     if (card.textAnchor === 'split') _growSplitTitle(card);
     _layoutBoxText(card);
+    if (it.vizVisto) card.vizVisto = true;
+    if (it.vizSug) card.vizSug = it.vizSug;
+    if (it.viz) { const m = it.viz.modo; card.viz = { ...it.viz, modo: 'sem', antes: null }; if (m !== 'sem') _vizAplicar(card, m); }
     return card;
   });
 }
@@ -8053,6 +8056,7 @@ async function runRender(opts = {}) {
     initSidebar();
     renderFinal();
     autoSave();
+    sugerirVisuais();   // em segundo plano: a pessoa já pode editar
   } catch(err) {
     stopStepLoading();
     showError(err.message, handlePrimary);
@@ -8374,8 +8378,344 @@ function _boxRectPx(card) {
   return { x: 320 * (100 - w) / 200, y: 400 * y / 100, w: 320 * w / 100, h: 400 * h / 100 };
 }
 
-// Evidência (print de matéria): dados vêm das fontes reais pesquisadas
-function _evidenceOn(card) { return !!(card.bg.boxMode && card.evidence && card.evidence.visible && card.evidence.manchete); }
+// ── VISUAL DO DADO ──
+// Número grande, comparação e linha do tempo, no lugar do box. A pessoa escolhe por card: sem visual, parado ou animado.
+// card.viz = { modo, tipo, linhas, fonte, antes }. "linhas" é texto simples, um item por linha: "valor | descrição" (* destaca).
+const VIZ_DUR = 6, VIZ_FPS = 30;
+const VIZ_TIPOS = { numero: 'Número grande', comparacao: 'Comparação', tempo: 'Linha do tempo' };
+const VIZ_IA = { kind: 'visual' };
+const VIZ_ALTURA = { numero: 39, comparacao: 44, tempo: 49 };
+
+// "R$ 3,5 bilhões" → prefixo, número, casas, sufixo e valor de verdade (para a barra ter a proporção certa)
+function _vizNum(txt) {
+  const m = String(txt || '').trim().match(/^([^\d]*?)(\d[\d.,]*)\s*(.*)$/);
+  if (!m || m[1].trim().length > 14) return null;   // antes do número cabe só "R$", "mais de", "cerca de"
+  let n = m[2].replace(/[.,]$/, '');
+  n = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(n) ? n.replace(/\./g, '') : n.replace(/\.(?=\d+$)/, ',');
+  const casas = (n.split(',')[1] || '').length, num = parseFloat(n.replace(',', '.'));
+  if (!isFinite(num) || n.split(',').length > 2) return null;
+  const suf = m[3].trim(), mult = /^mil\b/i.test(suf) ? 1e3 : /^milh/i.test(suf) ? 1e6 : /^bilh/i.test(suf) ? 1e9 : /^trilh/i.test(suf) ? 1e12 : 1;
+  const unidade = suf.replace(/^(mil|milh\S*|bilh\S*|trilh\S*)\b\s*/i, '').toLowerCase();
+  return { pre: m[1].trim(), num, casas, suf, valor: num * mult, unidade: m[1].trim().toLowerCase() + '#' + unidade };
+}
+function _vizFmt(x, p = 1) {
+  const v = x.num * p;
+  return (x.pre ? x.pre + (/[$€£]$/.test(x.pre) ? ' ' : '') : '') + v.toLocaleString('pt-BR', { minimumFractionDigits: x.casas, maximumFractionDigits: x.casas }) + (x.suf ? (x.suf[0] === '%' ? '' : ' ') + x.suf : '');
+}
+// Lê as linhas digitadas. Devolve { itens } ou { erro } com o que falta
+function _vizDados(v) {
+  const tipo = v?.tipo, itens = String(v?.linhas || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const forte = l[0] === '*', [a, ...r] = l.replace(/^\*\s*/, '').split('|');
+    return { forte, a: a.trim(), n: r.join('|').trim() };
+  });
+  if (!VIZ_TIPOS[tipo] || !itens.length) return { erro: 'Escreva um item por linha: valor | descrição.' };
+  if (tipo === 'tempo') {
+    if (itens.length < 3 || itens.length > 6) return { erro: 'A linha do tempo usa de 3 a 6 linhas: data | o que aconteceu.' };
+    if (itens.some(i => !i.a || !i.n)) return { erro: 'Cada linha precisa da data e do que aconteceu, separados por |' };
+    const ano = new Date().getFullYear();
+    itens.forEach(i => { const m = i.a.match(/\b(\d{4})\b/); i.previsto = !!m && +m[1] > ano; });
+    return { itens };
+  }
+  itens.forEach(i => { i.x = _vizNum(i.a); });
+  const ruim = itens.find(i => !i.x);
+  if (ruim) return { erro: `"${ruim.a || ruim.n}" não começa com um número.` };
+  if (tipo === 'comparacao') {
+    if (itens.length < 2 || itens.length > 5) return { erro: 'A comparação usa de 2 a 5 linhas: valor | descrição.' };
+    if (itens.some(i => i.x.unidade !== itens[0].x.unidade)) return { erro: 'Os valores precisam estar na mesma medida (tudo em R$, tudo em %, tudo em unidades).' };
+    if (itens.some(i => /[-−–]$/.test(i.x.pre))) return { erro: 'A comparação não mostra valores negativos.' };
+    if (!Math.max(...itens.map(i => i.x.valor))) return { erro: 'Pelo menos um valor precisa ser maior que zero.' };
+    return { itens };
+  }
+  // Número grande: as partes só viram barra quando somam o total
+  const [t, ...partes] = itens, soma = partes.reduce((s, p) => s + p.x.valor, 0);
+  const ok = partes.length >= 2 && partes.length <= 3 && t.x.valor > 0 && Math.abs(soma - t.x.valor) <= t.x.valor * 0.02;
+  return { itens: [t], partes: ok ? partes : [], aviso: partes.length && !ok ? 'As partes não somam o total, então a barra não aparece.' : '' };
+}
+function _vizOn(card) { return !!(card?.viz && (card.viz.modo === 'parado' || card.viz.modo === 'animado') && card.bg.boxMode && card.bg.type === 'solid' && !_vizDados(card.viz).erro); }
+
+// Desenho: unidades da prévia (card 320×400), origem no canto do box. Tudo depende só do tempo t; parado = fim da animação
+function _vizDesenhar(c, card, w, h, t) {
+  const v = card.viz, D = _vizDados(v); if (D.erro) return;
+  const b = getBrand(), bg = card.bg.color, tx = _inkFor(bg), ac = _brandColorOn(bg, b.accent, b) || tx;
+  const rgba = a => { const k = _hexRgb(tx); return `rgba(${k[0]},${k[1]},${k[2]},${a})`; };
+  const mut = rgba(0.72), trilho = rgba(0.15);
+  const FD = card.title.fontFamily || "'Poppins', sans-serif", FB = card.body.fontFamily || "'Roboto', sans-serif";
+  const sai = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 4), fase = (ini, dur) => sai((t - ini) / dur);
+  const fonte = (tam, peso) => { c.font = `${peso} ${tam}px ${peso >= 700 ? FD : FB}`; };
+  const larg = (s, tam, peso) => { fonte(tam, peso); return c.measureText(s).width; };
+  const cabe = (s, max, tam, peso, min) => { while (tam > min && larg(s, tam, peso) > max) tam -= 0.25; return tam; };
+  const txt = (s, x, y, tam, peso, cor, al = 'left', a = 1) => { fonte(tam, peso); c.globalAlpha = a; c.fillStyle = cor; c.textAlign = al; c.fillText(s, x, y); c.globalAlpha = 1; };
+  const barra = (x, y, bw, bh, r, cor) => { if (bw <= 0) return; c.fillStyle = cor; roundedRect(c, x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); c.fill(); };
+  const quebra = (s, max, tam, peso) => { fonte(tam, peso); const o = []; let l = ''; for (const p of s.split(/\s+/)) { const n = l ? l + ' ' + p : p; if (c.measureText(n).width > max && l) { o.push(l); l = p; } else l = n; } o.push(l); return o; };
+  const mg = Math.max(0, _padX(card) - (320 - w) / 2); w -= mg * 2;   // mesma margem do texto do card
+  c.save(); c.translate(mg, 0); c.textBaseline = 'alphabetic';
+  const pe = v.fonte ? 15 : 0, H = h - pe;
+
+  if (v.tipo === 'numero') {
+    const it = D.itens[0], temBarra = D.partes.length || it.x.suf[0] === '%' && it.x.num <= 100;
+    const fixo = (it.n ? 20 : 0) + (D.partes.length ? 48 : temBarra ? 22 : 0);
+    const todo = _vizFmt(it.x), fs = cabe(todo, w, Math.min(72, (H - fixo) / 1), 800, 18), desce = /,|[gjpqyçÇ$]/.test(todo) ? fs * 0.14 : 0;   // a vírgula não encosta na legenda
+    let y = Math.max(0, (H - fixo - fs * 0.78 - desce) / 2) + fs * 0.78;
+    txt(_vizFmt(it.x, fase(0.35, 1.7)), -fs * 0.03, y, fs, 800, ac);
+    y += desce; if (it.n) { y += 20; txt(it.n, 0, y, cabe(it.n, w, 12.5, 600, 8), 600, tx); }
+    if (D.partes.length) {
+      y += 12; const gap = 2, util = w - gap * (D.partes.length - 1); let x = 0;
+      const tot = D.partes.reduce((s, p) => s + p.x.valor, 0), col = w / D.partes.length - 6;
+      D.partes.forEach((p, i) => {
+        const pw = util * p.x.valor / tot, a = fase(1.8 + i * 0.35, 0.5), ult = i === D.partes.length - 1 && i > 0;
+        barra(x, y, pw * fase(1.5 + i * 0.35, 0.9), 9, 2, [ac, tx, rgba(0.45)][i]);
+        const lx = ult ? w : D.partes.length === 3 && i === 1 ? w / 2 : 0, al = ult ? 'right' : lx ? 'center' : 'left', s = _vizFmt(p.x);
+        txt(s, lx, y + 23, cabe(s, col, 10.5, 700, 7), 700, tx, al, a);
+        txt(p.n, lx, y + 35, cabe(p.n, col, 9, 500, 6.5), 500, mut, al, a);
+        x += pw + gap;
+      });
+    } else if (temBarra) { y += 12; barra(0, y, w, 10, 3, trilho); barra(0, y, w * it.x.num / 100 * fase(1.2, 1.2), 10, 3, ac); }
+  } else if (v.tipo === 'comparacao') {
+    const n = D.itens.length, passo = H / n, mx = Math.max(...D.itens.map(i => i.x.valor)), algum = D.itens.some(i => i.forte);
+    const fsN = Math.min(30, passo * 0.4), bh = Math.min(30, passo * (n > 3 ? 0.2 : 0.34)), vb = n > 3 ? 5 : 8, vao = Math.min(1.25, 2.6 / n);
+    D.itens.forEach((it, i) => {
+      const ini = 0.35 + i * vao, p = fase(ini, 1.2), a = fase(ini, 0.4), forte = algum ? it.forte : it.x.valor === mx, cor = forte ? ac : tx;
+      const s = _vizFmt(it.x), fs = cabe(s, w * 0.62, fsN, 800, 9), sw = larg(s, fs, 800), y0 = i * passo + Math.max(0, (passo - fsN * 0.8 - bh - vb) / 2), yb = y0 + fsN * 0.8;
+      txt(_vizFmt(it.x, p), 0, yb, fs, 800, cor, 'left', a);
+      txt(it.n, sw + 7, yb, cabe(it.n, w - sw - 7, 10.5, 600, 6.5), 600, mut, 'left', a);
+      barra(0, yb + vb, w, bh, 3, trilho); barra(0, yb + vb, Math.max(it.x.valor ? 1.2 : 0, w * it.x.valor / mx) * p, bh, 3, cor);
+    });
+  } else {
+    const P = D.itens, n = P.length, passo = H / n, topo = passo / 2, fsA = Math.min(15, passo * 0.5);
+    const aw = Math.min(w * 0.36, Math.max(...P.map(p => larg(p.a, fsA, 800)))), x = aw + 15, r = Math.min(4.8, passo * 0.17);
+    const pr = Math.max(0, Math.min(1, (t - 0.35) / 2.9)) * (n - 0.5), prev = P.findIndex(p => p.previsto), fim = prev < 0 ? n - 1 : Math.max(0, prev - 1);
+    const linha = (ate, cor) => { c.lineWidth = 1.8; c.strokeStyle = cor; c.beginPath(); c.moveTo(x, topo); c.lineTo(x, topo + passo * ate); c.stroke(); };
+    linha(n - 1, trilho); linha(Math.min(pr, fim), ac);
+    P.forEach((q, i) => {
+      const a = sai((pr - i + 0.02) / 0.45), y = topo + passo * i, bola = (raio, cheio, traco) => { c.beginPath(); c.arc(x, y, raio, 0, 7); c.fillStyle = cheio; c.fill(); if (traco) { c.lineWidth = 1.8; c.strokeStyle = traco; c.stroke(); } };
+      bola(r, bg); bola(r, bg, trilho);
+      if (a > 0) { c.globalAlpha = a; bola(r * (0.6 + 0.4 * a), q.previsto ? bg : ac, q.previsto ? ac : null); c.globalAlpha = 1; }
+      const vis = 0.28 + 0.72 * a; txt(q.a, aw, y + fsA * 0.35, cabe(q.a, aw, fsA, 800, 7), 800, q.forte ? ac : tx, 'right', vis);
+      const max = w - x - 13, peso = q.forte ? 700 : 500; let fs = Math.min(10.2, passo * 0.4), ls = quebra(q.n, max, fs, peso);
+      while (fs > 6.5 && (ls.length > 2 || ls.length * fs * 1.2 > passo || ls.some(l => larg(l, fs, peso) > max))) { fs -= 0.25; ls = quebra(q.n, max, fs, peso); }
+      ls.forEach((l, k) => txt(l, x + 13, y + fs * 0.35 + (k - (ls.length - 1) / 2) * fs * 1.22, fs, peso, q.forte ? tx : mut, 'left', vis));
+    });
+  }
+  if (v.fonte) { const s = 'Fonte: ' + v.fonte; txt(s, 0, h - 2, cabe(s, w, 7.6, 500, 5.5), 500, mut); }
+  c.restore();
+}
+
+// Prévia: um <canvas> no card, pintado logo depois que o HTML entra na página
+let _vizFila = 0; const _vizTocando = {};
+function _vizHtml(card, idx) {
+  const r = _boxRectPx(card);
+  clearTimeout(_vizFila); _vizFila = setTimeout(_vizPintarTudo, 0);
+  return `<canvas data-viz="${idx}" width="${Math.round(r.w * 3)}" height="${Math.round(r.h * 3)}" role="img" aria-label="${_escHtml((VIZ_TIPOS[card.viz.tipo] + ': ' + card.viz.linhas.replace(/\n/g, '; '))).replace(/"/g, '&quot;')}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;z-index:2;pointer-events:none;"></canvas>`;
+}
+function _vizPintar(idx, t = VIZ_DUR) {
+  const cv = document.querySelector(`#carousel-scroll canvas[data-viz="${idx}"]`) || document.querySelector(`canvas[data-viz="${idx}"]`), card = S.cards[idx];
+  if (!cv || !_vizOn(card)) return false;
+  const r = _boxRectPx(card), c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.scale(cv.width / r.w, cv.height / r.h);
+  _vizDesenhar(c, card, r.w, r.h, t);
+  return true;
+}
+function _vizPintarTudo() { document.querySelectorAll('canvas[data-viz]').forEach(cv => { const i = +cv.dataset.viz; if (!_vizTocando[i]) _vizPintar(i); }); }
+document.fonts?.addEventListener?.('loadingdone', () => _vizPintarTudo());
+function tocarViz(idx) {
+  cancelAnimationFrame(_vizTocando[idx]);
+  const t0 = performance.now();
+  const q = n => {
+    const t = Math.max(0, (n - t0) / 1000);
+    if (S.cards[idx]?.viz?.modo !== 'animado' || !_vizPintar(idx, Math.min(t, VIZ_DUR)) || t >= VIZ_DUR) { delete _vizTocando[idx]; return; }
+    _vizTocando[idx] = requestAnimationFrame(q);
+  };
+  _vizTocando[idx] = requestAnimationFrame(q);
+}
+
+// Liga/desliga o visual no card. "Sem visual" devolve o card como estava.
+function _vizTirar(card) {
+  const a = card.viz?.antes;
+  if (a) {
+    Object.assign(card.bg, a.bg); Object.assign(card.title, a.title); Object.assign(card.body, a.body);
+    card.textAnchor = a.textAnchor; card.overlay.visible = a.overlay; card.drag = a.drag;
+    if (card.evidence) card.evidence.visible = a.prova;
+  }
+  if (card.viz) { card.viz.antes = null; card.viz.modo = 'sem'; }
+}
+function _vizAplicar(card, modo) {
+  if (!card.viz || card.bg.type === 'video' || _vizDados(card.viz).erro) return false;
+  if (!card.viz.antes) {
+    const g = card.bg, pega = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k] === undefined ? null : o[k]]));
+    card.viz.antes = JSON.parse(JSON.stringify({ bg: pega(g, ['type', 'boxMode', 'boxTextLayout', 'boxY', 'boxH', 'boxW', 'boxManual', 'color']),
+      title: pega(card.title, ['size', 'color', 'offsetY']), body: pega(card.body, ['size', 'color', 'offsetY']), textAnchor: card.textAnchor || 'center', overlay: !!card.overlay?.visible, drag: card.drag || null, prova: !!card.evidence?.visible }));
+  }
+  card.viz.modo = modo;
+  const g = card.bg;
+  if (!/^#[0-9a-f]{6}$/i.test(g.color || '')) g.color = getBrand().light || '#f5f2eb';
+  const bH = card.viz.altura || VIZ_ALTURA[card.viz.tipo];
+  Object.assign(g, { type: 'solid', boxMode: true, boxTextLayout: 'middle', boxW: 88, boxH: bH, boxY: Math.max(20, Math.round(50 - bH / 2)), boxManual: null });
+  card.overlay.visible = false; card.drag = null;
+  card.title.size = Math.min(card.title.size, 21); card.body.size = Math.min(card.body.size, 12.5);
+  _ensureContrast(card); fitCardText(card); _layoutBoxText(card);
+  if (!card.bg.boxMode) { _vizTirar(card); return false; }   // texto grande demais: não sobrou espaço
+  return true;
+}
+const _vizModo = card => _vizOn(card) ? card.viz.modo : 'sem';
+function setCardViz(idx, modo) {
+  const card = S.cards[idx]; if (!card) return;
+  if (modo === 'sem') { _vizTirar(card); window._vizMsg = null; }
+  else {
+    if (card.bg.type === 'video') { window._vizMsg = { idx, t: 'Este card já tem um vídeo. Tire o vídeo para usar o visual.' }; renderCardSidebar(); return; }
+    if (!card.viz?.linhas) card.viz = card.vizSug ? { ...card.vizSug, modo: 'sem', antes: null } : { tipo: card.viz?.tipo || 'numero', linhas: '', fonte: '', modo: 'sem', antes: null };
+    const erro = _vizDados(card.viz).erro, ligou = !erro && _vizAplicar(card, modo);
+    window._vizMsg = erro ? { idx, t: erro } : ligou ? null : { idx, t: 'O texto deste card é longo e não deixou espaço para o visual. Encurte o texto e tente de novo.' };
+  }
+  refreshCard(idx); renderCardSidebar();
+  if (_vizModo(card) === 'animado') tocarViz(idx);
+}
+let _vizEdT = null;
+function setVizCampo(idx, campo, valor) {
+  const card = S.cards[idx]; if (!card) return;
+  if (!card.viz) card.viz = { tipo: 'numero', linhas: '', fonte: '', modo: 'sem', antes: null };
+  card.viz[campo] = valor;
+  if (campo === 'linhas') card.viz.editado = true;
+  if (campo === 'tipo') { delete card.viz.altura; }
+  const d = _vizDados(card.viz), on = card.viz.modo !== 'sem';
+  if (on && !d.erro && (campo === 'tipo' || campo === 'altura')) _vizAplicar(card, card.viz.modo);
+  const av = document.getElementById('viz-aviso'); if (av) av.textContent = d.erro || d.aviso || '';
+  clearTimeout(_vizEdT); _vizEdT = setTimeout(() => { refreshCard(idx); if (campo === 'tipo') renderCardSidebar(); }, campo === 'tipo' ? 0 : 250);
+}
+
+// Veículo e data, sem repetir a data quando ela já vem no nome do veículo
+function _vizFonte(pv) {
+  const nome = (pv.fonte_veiculo || pv.origem || '').trim(), data = (pv.fonte_data || '').trim(), ano = data.match(/\d{4}/)?.[0];
+  return [nome, data && !(ano && nome.includes(ano)) ? data : ''].filter(Boolean).join(', ');
+}
+
+// A IA olha o carrossel inteiro uma vez e sugere onde um visual ajuda. Só usa números que estão nas provas ou nos cards.
+const _vizTokens = s => (String(s || '').match(/\d[\d.,]*/g) || []).map(x => x.replace(/[.,]+$/, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace('.', ','));
+async function sugerirVisuais(manual) {
+  const cards = S.cards, sid = cards[0];
+  if (!cards.length || window._vizBuscando || (!manual && cards.some(c => c.vizVisto))) return;
+  const provas = _provasList().filter(p => p.uso !== 'fora' && (p.dado || p.manchete_pt));
+  const lista = cards.map((c, i) => ({ c, i })).filter(({ c, i }) => i > 0 && i < cards.length - 1 && c.tipo !== 'capa' && c.tipo !== 'fechamento');
+  const blocoProvas = provas.map(p => `${p.id}) ${p.manchete_pt || ''} | ${p.dado || ''} (${p.fonte_veiculo || ''}${p.fonte_data ? ', ' + p.fonte_data : ''})`).join('\n');
+  const blocoCards = lista.map(({ c, i }) => `CARD ${i + 1}: ${_plainText(c.title.text)} — ${_plainText(c.body.text)}`).join('\n');
+  if (!/\d/.test(blocoProvas + blocoCards.replace(/CARD \d+:/g, ''))) { cards.forEach(c => { c.vizVisto = true; }); if (manual) { window._vizMsg = { idx: S.activeCardIdx, t: 'Não achei números nem datas neste carrossel. Você pode preencher à mão.' }; renderCardSidebar(); } return; }
+  window._vizBuscando = true; if (manual) renderCardSidebar();
+  const prompt = `Você é editor de dados de um perfil no Instagram. Veja os cards de um carrossel e as provas pesquisadas. Indique em quais cards (no máximo 3) um visual simples faz o leitor ENTENDER MELHOR o dado. Se nenhum ganhar com isso, devolva a lista vazia: visual não é enfeite.
+
+CARDS:
+${blocoCards}
+
+PROVAS:
+${blocoProvas || '(nenhuma)'}
+
+TIPOS:
+- "numero": um número forte sozinho. Uma linha: "valor | o que é". Só use mais linhas quando o texto traz 2 ou 3 partes que SOMADAS dão exatamente esse total.
+- "comparacao": 2 a 5 valores que contam A MESMA COISA (agências com agências, reais com reais, títulos com títulos), lado a lado: antes e depois, A contra B, ranking, parte e total. Uma linha por valor. Comece com * a linha que é a notícia. Preencha "medida" com o que todos os valores contam; se não der para dizer em uma palavra só, não é comparação. ERRADO: 11 agências, 5 regiões e o ano 2030. ERRADO: idade do público e idade do banco.
+- "tempo": de 3 a 6 momentos, TODOS com data (ano, mês ou dia), do mais antigo ao mais novo. "data | o que aconteceu". Comece com * o momento principal. Com menos de 3 datas, não use.
+
+REGRAS:
+- Use SÓ números e datas que estão escritos acima, copiados do mesmo jeito (com R$, %, mil, milhões). Não calcule, não arredonde, não complete com o que você sabe.
+- Descrição curta: até 7 palavras (linha do tempo: até 8), linguagem simples.
+- A descrição diz exatamente o que a prova diz que aquele número mede. Encurtar não pode mudar o sentido. Ex.: "81% dizem que confiar na marca pesa na compra" vira "consideram a confiança ao comprar"; NUNCA "confiam nas marcas". Se não couber sem mudar o sentido, não sugira.
+- Valor e data ficam antes do "|", só com o número e a medida (R$, %, mil). O resto vai na descrição.
+- O visual precisa combinar com o que AQUELE card diz. Não repita o mesmo dado em dois cards.
+- "prova": a letra da prova de onde veio o dado; se veio só do texto do card, "".
+
+Responda SOMENTE com um JSON, sem nada depois dele. Pense primeiro dentro de "analise" (até 60 palavras: quais dados valem e por quê) e só então preencha "visuais":
+{"analise":"...","visuais":[{"card":3,"tipo":"comparacao","medida":"agências","linhas":["3,9 mil | agências e postos","*11 | já com a marca nova"],"prova":"A"}]}`;
+  let achou = 0, falhou = false;
+  try {
+    const bruto = await callClaude(prompt, 1200, 1, 45000, VIZ_IA), ini = Math.max(bruto.lastIndexOf('{"analise"'), 0);
+    const r = extractJSON(bruto.slice(ini));   // se a IA se corrigir no meio, vale a última resposta
+    if (S.cards[0] !== sid && !S.cards.includes(lista[0]?.c)) return;   // trocou de carrossel enquanto a IA pensava
+    const base = new Set(_vizTokens(blocoProvas + ' ' + lista.map(({ c }) => _plainText(c.title.text) + ' ' + _plainText(c.body.text)).join(' ')));
+    (Array.isArray(r?.visuais) ? r.visuais : []).slice(0, 3).forEach(v => {
+      const alvo = lista.find(x => x.i === +v.card - 1)?.c;
+      let ls = (Array.isArray(v.linhas) ? v.linhas : []).map(l => String(l).replace(/\n/g, ' ').trim()).filter(Boolean);
+      // Número com partes que não fecham a conta: fica só o número
+      if (v.tipo === 'numero') { const d = _vizDados({ tipo: 'numero', linhas: ls.join('\n') }); if (d.erro || d.aviso) ls = ls.slice(0, 1); }
+      const linhas = ls.join('\n'), datas = ls.map(l => l.replace(/^\*\s*/, '').split('|')[0].trim());
+      if (v.tipo === 'comparacao' && (!v.medida || datas.some(d => /^(19|20)\d\d$/.test(d)))) return;   // ano não é quantidade
+      if (v.tipo === 'tempo' && datas.some(d => !/\d|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/i.test(d))) return;
+      if (!alvo || _vizDados({ tipo: v.tipo, linhas }).erro || _vizTokens(linhas).some(n => !base.has(n))) return;
+      const pv = provas.find(p => p.id === v.prova);
+      alvo.vizSug = { tipo: v.tipo, linhas, fonte: pv ? _vizFonte(pv) : '', provaId: pv ? pv.id : '' };
+      achou++;
+    });
+    S.cards.forEach(c => { c.vizVisto = true; });
+  } catch (e) { falhou = true; console.warn('Sugestão de visual:', e.message); }
+  finally { window._vizBuscando = false; }
+  if (manual) window._vizMsg = { idx: S.activeCardIdx, t: falhou ? 'Não consegui analisar agora. Tente de novo em instantes.' : achou ? '' : 'A IA não achou um dado que ganhe com um visual. Você pode preencher à mão.' };
+  if (S.step === 4) { renderCardSidebar(); if (achou) autoSave(); }
+}
+
+// Painel do card
+function _vizPainel(card, idx) {
+  const modo = _vizModo(card), v = card.viz || {}, sug = card.vizSug, d = v.linhas ? _vizDados(v) : {}, msg = window._vizMsg?.idx === idx ? window._vizMsg.t : '';
+  const onde = S.cards.map((c, i) => c.vizSug ? i + 1 : 0).filter(Boolean), anim = S.cards.filter(c => _vizModo(c) === 'animado').length;
+  const bt = 'padding:8px;border-radius:6px;border:1.5px solid var(--border);background:transparent;cursor:pointer;font-size:0.75rem;color:var(--ink2);font-family:inherit;';
+  const campo = 'width:100%;padding:7px 9px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink);font-size:0.8rem;line-height:1.45;font-family:\'Roboto\',sans-serif;';
+  const nota = t => `<div style="font-size:0.7rem;line-height:1.5;color:var(--ink2);">${t}</div>`;
+  const aberto = modo !== 'sem' || v.linhas || (v.tipo && msg);
+  return `<div style="display:flex;flex-direction:column;gap:9px;">
+    <div role="group" aria-label="Visual do dado" style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--surface2);border-radius:8px;padding:3px;">
+      ${[['sem', 'Sem visual'], ['parado', 'Parado'], ['animado', 'Animado']].map(([k, l]) => `<button aria-pressed="${modo === k}" onclick="setCardViz(${idx},'${k}')" style="border:none;border-radius:6px;padding:9px 2px;cursor:pointer;font-family:inherit;font-size:0.72rem;font-weight:600;background:${modo === k ? 'var(--accent)' : 'transparent'};color:${modo === k ? '#fff' : 'var(--ink2)'};">${l}</button>`).join('')}
+    </div>
+    ${sug && modo === 'sem' ? nota(`Sugestão para este card: <strong>${VIZ_TIPOS[sug.tipo]}</strong>. Escolha Parado ou Animado para ver.`) : ''}
+    ${!sug && modo === 'sem' ? (onde.length ? nota(`A IA sugere um visual ${onde.length > 1 ? 'nos cards' : 'no card'} ${onde.join(', ').replace(/, (\d+)$/, ' e $1')}.`) : nota('Transforma um número, uma comparação ou datas em um visual com as cores da marca.')) : ''}
+    ${window._vizBuscando ? nota('Procurando dados que ganham com um visual...') : !onde.length && modo === 'sem' ? `<button style="${bt}" onclick="sugerirVisuais(true)">✦ Sugerir com IA</button>` : ''}
+    ${aberto ? `
+      <select aria-label="Tipo de visual" onchange="setVizCampo(${idx},'tipo',this.value)" style="${campo}">${Object.entries(VIZ_TIPOS).map(([k, l]) => `<option value="${k}" ${v.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div><div class="field-label" style="margin-bottom:5px;">Dados, um por linha: ${v.tipo === 'tempo' ? 'data | o que aconteceu' : 'valor | descrição'}</div>
+        <textarea rows="4" oninput="setVizCampo(${idx},'linhas',this.value)" placeholder="${v.tipo === 'tempo' ? '1997 | nasce o logo&#10;*2026 | marca nova&#10;2030 | fim da troca' : v.tipo === 'comparacao' ? '3,9 mil | agências&#10;*11 | com a marca nova' : '24,6 mil | pontos de atendimento'}" style="${campo}min-height:0;height:auto;resize:vertical;">${_escHtml(v.linhas || '')}</textarea>
+        <div style="font-size:0.66rem;color:var(--muted);margin-top:3px;">Comece a linha com * para destacar.</div></div>
+      <div><div class="field-label" style="margin-bottom:5px;">Fonte</div><input value="${_escHtml(v.fonte || '').replace(/"/g, '&quot;')}" oninput="setVizCampo(${idx},'fonte',this.value)" placeholder="Veículo, data" style="${campo}"/></div>` : ''}
+    ${(() => { const pv = (sug && modo === 'sem' ? sug : v).provaId, p = pv && (aberto || sug) ? _provasList().find(x => x.id === pv) : null;
+      return p ? nota(`<strong>Confira com a prova:</strong> ${_escHtml(p.dado || p.manchete_pt)}${p.fonte_url ? ` <a href="${_escHtml(p.fonte_url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">↗ Ver fonte</a>` : ''}`) : ''; })()}
+    <div id="viz-aviso" aria-live="polite" style="font-size:0.7rem;line-height:1.45;color:#c2410c;">${_escHtml(d.erro || d.aviso || msg || '')}</div>
+    ${v.editado && modo !== 'sem' ? `<div class="rt-warn">Dado alterado: confira se continua batendo com a fonte.</div>` : ''}
+    ${modo === 'animado' ? `<div style="display:flex;gap:6px;"><button style="${bt}flex:1" onclick="tocarViz(${idx})">▶ Ver animação</button><button style="${bt}flex:1" onclick="exportarVizMp4(${idx},this)">↓ Baixar vídeo</button></div>` : ''}
+    ${modo === 'animado' && anim > 2 ? nota(`${anim} cards animados neste carrossel. Mais de dois costuma cansar.`) : ''}
+  </div>`;
+}
+
+// Vídeo do card: o resto do card é uma imagem só; a cada quadro muda apenas o visual
+async function _vizMp4(card, idx, prog = () => {}) {
+  const W = 1080, H = 1350, cfg = { codec: 'avc1.640028', width: W, height: H, bitrate: 6_000_000, framerate: VIZ_FPS };
+  if (!window.Mp4Muxer || typeof VideoEncoder === 'undefined' || !(await VideoEncoder.isConfigSupported(cfg).catch(() => ({}))).supported) throw new Error('Este navegador não gera vídeo. Use o Chrome ou o Safari atualizado, ou escolha Parado.');
+  const fixo = JSON.parse(JSON.stringify(card)); fixo._vizVazio = true;
+  const fundo = await createImageBitmap(await exportCardToCanvas(fixo, idx));
+  const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, fastStart: 'in-memory' });
+  let erro = null;
+  const enc = new VideoEncoder({ output: (k, m) => mux.addVideoChunk(k, m), error: e => { erro = e; } });
+  enc.configure(cfg);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), r = _boxRectPx(card), SC = W / 320, N = VIZ_DUR * VIZ_FPS;
+  try {
+    for (let i = 0; i < N; i++) {
+      if (erro) throw erro;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(fundo, 0, 0, W, H);
+      c.setTransform(SC, 0, 0, SC, r.x * SC, r.y * SC); _vizDesenhar(c, card, r.w, r.h, i / VIZ_FPS);
+      const q = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / VIZ_FPS), duration: Math.round(1e6 / VIZ_FPS) });
+      enc.encode(q, { keyFrame: i % VIZ_FPS === 0 }); q.close();
+      while (enc.encodeQueueSize > 8 && !erro) await new Promise(res => setTimeout(res, 2));
+      if (i % 15 === 0) { prog(i / N); await new Promise(res => setTimeout(res, 0)); }
+    }
+    await enc.flush(); if (erro) throw erro;
+    mux.finalize();
+  } finally { fundo.close(); if (enc.state !== 'closed') enc.close(); }
+  return new Blob([mux.target.buffer], { type: 'video/mp4' });
+}
+async function exportarVizMp4(idx, btn) {
+  const t = btn?.textContent; if (btn) btn.disabled = true;
+  try {
+    const b = await _vizMp4(S.cards[idx], idx, p => { if (btn) btn.textContent = `Gerando ${Math.round(p * 100)}%`; });
+    triggerDownload(b, `card_${String(idx + 1).padStart(2, '0')}.mp4`);
+  } catch (e) { alert(e.message); }
+  if (btn) { btn.disabled = false; btn.textContent = t; }
+}
+
+// Evidência (print de matéria): dados vêm das fontes reais pesquisadas. O visual do dado, quando ligado, fica no lugar dela
+function _evidenceOn(card) { return !_vizOn(card) && !!(card.bg.boxMode && card.evidence && card.evidence.visible && card.evidence.manchete); }
 const EVIDENCE_FONT = "'Georgia', 'Times New Roman', serif";
 
 // Altura do conteúdo da evidência e tamanhos que cabem no box (manchete, dado e rodapé)
@@ -8556,7 +8896,7 @@ function _drawImgPlaceholder(ctx, card, W, H, SC) {
 }
 function _needsPhoto(card) {
   if (card.bg.imageSrc || (card.bg.type === 'video' && card.bg.videoSrc)) return false;
-  if (_evidenceOn(card)) return false;
+  if (_evidenceOn(card) || _vizOn(card)) return false;
   return card.bg.type === 'image' || !!card.bg.boxMode;
 }
 // Antes de exportar: se algum card ainda tem o espaço "Sua foto aqui", pergunta numa janela do próprio app
@@ -8735,6 +9075,8 @@ function renderCardHtml(card, idx, total) {
         </div>
       </div>`;
     }
+  } else if (_vizOn(card)) {
+    layers += _vizHtml(card, idx);
   } else if (_evidenceOn(card)) {
     // Print de matéria montado a partir da fonte real
     layers += _evidenceHtml(card);
@@ -10304,7 +10646,8 @@ function renderCardSidebar() {
         style="min-height:0;height:auto;font-size:0.8rem;line-height:1.4;background:var(--surface2);border:1.5px solid var(--border);border-radius:6px;color:var(--ink);resize:vertical;padding:7px 9px;width:100%;font-family:'Roboto',sans-serif;"
       >${_escHtml(ev?.[field] || '')}</textarea></div>`;
   const pvEv = ev?.provaId ? _provasList().find(p => p.id === ev.provaId) : null;
-  const evidenceSection = (ev && ev.visible) ? section('evidence', '', 'Prova / Fonte', `
+  const vizSection = card.bg.type === 'video' ? '' : section('viz', '', 'Visual do dado', _vizPainel(card, idx), card.vizSug && _vizModo(card) === 'sem' ? 'sugestão' : '');
+  const evidenceSection = (ev && ev.visible && !_vizOn(card)) ? section('evidence', '', 'Prova / Fonte', `
     <div style="display:flex;flex-direction:column;gap:8px;">
       ${evField('Manchete (em português)', 'manchete', 3)}
       ${evField('Dado que responde', 'dado', 3)}
@@ -10482,11 +10825,12 @@ function renderCardSidebar() {
   if (_mobEdActive()) {
     sidebarBody.innerHTML = '';
     _mobRenderSheet({ idx, card, palette, slider, toggle, batchUploadBtn,
-      sections: { bg: bgSection, overlay: overlaySection, tag: tagSection, title: titleSection, body: bodySection, evidence: evidenceSection, components: componentsSection } });
+      sections: { bg: bgSection, overlay: overlaySection, tag: tagSection, title: titleSection, body: bodySection, evidence: vizSection + evidenceSection, components: componentsSection } });
     return;
   }
   sidebarBody.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;">
     ${batchUploadBtn}
+    ${vizSection}
     ${bgSection}
     ${overlaySection}
     ${tagSection}
@@ -11413,6 +11757,7 @@ function setCardImgScale(idx, scale) {
 
 // ── BOX MODE CONTROLS ──
 function setCardBgBoxMode(idx, isBox) {
+  if (S.cards[idx].viz?.antes) _vizTirar(S.cards[idx]);
   S.cards[idx].bg.boxMode = isBox;
   if (isBox) {
     // Disable overlay when entering box mode — it was designed for full-image mode
@@ -11537,6 +11882,8 @@ function setTextAnchor(idx, a) {
 }
 
 function clearBgImage(idx) {
+  const vizModo = S.cards[idx].viz?.antes ? S.cards[idx].viz.modo : null;
+  if (vizModo) _vizTirar(S.cards[idx]);
   const pb = S.cards[idx].bg.photoBox;
   S.cards[idx].bg.imageSrc = null;
   S.cards[idx].bg.imageMime = null;
@@ -11549,6 +11896,7 @@ function clearBgImage(idx) {
     if (c.textAnchor === 'split') _splitLead(c);
   }
   _unshadeFullPhoto(S.cards[idx]);
+  if (vizModo) _vizAplicar(S.cards[idx], vizModo);
   refreshCard(idx); renderCardSidebar();
   if (activeSessionId) saveImagesToStorage(activeSessionId);
   else saveImagesToStorage('current');
@@ -11583,6 +11931,7 @@ function applyImageFileToCardBg(idx, file) {
           cvs.height = Math.round(img.height * scale);
           cvs.getContext('2d').drawImage(img, 0, 0, cvs.width, cvs.height);
           const compressed = cvs.toDataURL('image/jpeg', 0.9);
+          if (S.cards[idx].viz) _vizTirar(S.cards[idx]);   // foto nova no card: sai o visual do dado
           S.cards[idx].bg.imageSrc    = compressed;
           S.cards[idx].bg.imageMime   = 'image/jpeg';
           S.cards[idx].bg.type        = 'image';
@@ -11682,6 +12031,7 @@ function triggerBgVideoUpload(idx) {
     if (S.cards[idx].bg.videoSrc) URL.revokeObjectURL(S.cards[idx].bg.videoSrc);
 
     const objectUrl = URL.createObjectURL(file);
+    if (S.cards[idx].viz) _vizTirar(S.cards[idx]);
     S.cards[idx].bg.type        = 'video';
     S.cards[idx].bg.videoSrc    = objectUrl;
     S.cards[idx].bg.videoBlobKey = blobKey;
@@ -12570,7 +12920,7 @@ async function applyTemplateV2(tpl) {
     provas: (c.evidence?.visible && c.evidence.provaId) ? [c.evidence.provaId] : (c.provas || []),
     drag: c.drag || null, boxManual: c.bg.boxManual || null,
     imageSrc: c.bg.imageSrc || null, imageMime: c.bg.imageMime || null, imgNaturalW: c.bg.imgNaturalW, imgNaturalH: c.bg.imgNaturalH,
-    photoLum: c.bg.photoLum,
+    photoLum: c.bg.photoLum, viz: c.viz || null, vizSug: c.vizSug || null, vizVisto: !!c.vizVisto,
   }));
   await _preloadTemplateFonts(tpl, b);
   S.cards = _buildCardsV2(items, tpl, b);
@@ -12866,7 +13216,7 @@ let _imageGuideGenerated = false;
 // Card de prova (notícia/dado no box) NÃO aceita foto, mesmo usando box.
 function _cardAcceptsImage(card) {
   if (!card || !card.bg) return false;
-  if (_evidenceOn(card)) return false;
+  if (_evidenceOn(card) || _vizOn(card)) return false;
   if (card.bg.boxMode && card.bg.type === 'solid' && card.evidence && card.evidence.visible) return false;
   return card.bg.type === 'image' || !!card.bg.boxMode;
 }
@@ -13018,20 +13368,26 @@ async function exportAllCardsSingle() {
   if (!(await _confirmPhotoPlaceholders())) return;
   const btn = document.getElementById('export-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Exportando...'; }
+  const semAnim = [];
   try {
     for (let i = 0; i < S.cards.length; i++) {
       if (btn) btn.textContent = `Exportando ${i+1}/${S.cards.length}...`;
-      const blob = await exportCardToCanvas(S.cards[i], i);
+      let blob = null, ext = 'png';
+      if (_vizModo(S.cards[i]) === 'animado') {
+        try { blob = await _vizMp4(S.cards[i], i); ext = 'mp4'; } catch(e) { console.error(`Card ${i+1} animação:`, e); semAnim.push(i + 1); }
+      }
+      if (!blob) blob = await exportCardToCanvas(S.cards[i], i);
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement('a');
       a.href     = url;
-      a.download = `card_${String(i+1).padStart(2,'0')}.png`;
+      a.download = `card_${String(i+1).padStart(2,'0')}.${ext}`;
       a.click();
       URL.revokeObjectURL(url);
       // Brief pause between downloads to avoid browser blocking
       await new Promise(r => setTimeout(r, 400));
     }
     _marcarExportado();
+    if (semAnim.length) alert(`A animação do card ${semAnim.join(', ')} não foi gerada neste navegador e saiu como imagem.`);
   } catch(err) {
     alert('Erro ao exportar: ' + err.message);
   } finally {
@@ -13060,7 +13416,7 @@ async function exportAllCards() {
     .replace(/\s+/g,'-').substring(0,30);
 
   const pngBlobs = [];
-  const videoFails = [];
+  const videoFails = [], vizFails = [];
   const total = S.cards.length;
 
   for (let i = 0; i < total; i++) {
@@ -13094,7 +13450,15 @@ async function exportAllCards() {
         }
       } else {
         const blob = await exportCardToCanvas(S.cards[i], i);
-        pngBlobs.push({ name: `${tema}-card${String(i+1).padStart(2,'0')}.png`, blob });
+        const num = String(i+1).padStart(2,'0');
+        // Visual animado: o .mp4 é o card; a imagem parada vai junto como alternativa
+        let mp4 = null;
+        if (_vizModo(S.cards[i]) === 'animado') {
+          if (status) status.textContent = `Card ${i+1} de ${total}: gerando a animação...`;
+          try { mp4 = await _vizMp4(S.cards[i], i); pngBlobs.push({ name: `${tema}-card${num}.mp4`, blob: mp4 }); }
+          catch(e) { console.error(`Card ${i+1} animação:`, e); vizFails.push(i + 1); }
+        }
+        pngBlobs.push({ name: `${tema}-card${num}${mp4 ? '-parado' : ''}.png`, blob });
       }
     } catch(err) {
       console.error(`Card ${i+1} error:`, err);
@@ -13123,12 +13487,13 @@ async function exportAllCards() {
     if (pngBlobs.length) _marcarExportado();
     if (status2) status2.textContent = videoFails.length
       ? `✅ ZIP baixado. O vídeo do card ${videoFails.join(', ')} não foi gerado: o arquivo original não está neste navegador. Use "Exportar este card (.mp4)" no card para enviá-lo de novo.`
+      : vizFails.length ? `✅ ZIP baixado. A animação do card ${vizFails.join(', ')} não foi gerada neste navegador e saiu como imagem. Tente no Chrome ou no Safari atualizado.`
       : `${total} cards exportados.`;
   } catch(err) {
     if (status2) status2.textContent = `Erro: ${err.message}`;
   }
 
-  setTimeout(() => { overlay.remove(); if (btn) btn.disabled = false; }, videoFails.length ? 9000 : 2500);
+  setTimeout(() => { overlay.remove(); if (btn) btn.disabled = false; }, videoFails.length || vizFails.length ? 9000 : 2500);
 }
 
 
@@ -13316,7 +13681,10 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
   if (card.bg.type === 'solid') {
     ctx.fillStyle = card.bg.color;
     ctx.fillRect(0, 0, EXW, EXH);
-    if (_evidenceOn(card)) _drawEvidence(ctx, card, SC);
+    if (_vizOn(card)) {
+      if (!card._vizVazio) { const r = _boxRectPx(card); ctx.save(); ctx.translate(r.x * SC, r.y * SC); ctx.scale(SC, SC); _vizDesenhar(ctx, card, r.w, r.h, VIZ_DUR); ctx.restore(); }
+    }
+    else if (_evidenceOn(card)) _drawEvidence(ctx, card, SC);
     else if (card.bg.boxMode && _needsPhoto(card)) _drawImgPlaceholder(ctx, card, EXW, EXH, SC);
   } else if (card.bg.type === 'gradient') {
     const angle = (card.bg.gradAngle || 180) * Math.PI / 180;
@@ -15796,6 +16164,7 @@ function _ctlToggleAdmin(on) {
 }
 const _CTL_KINDS = {
   claude_search: 'Pesquisa na internet (provas)',
+  visual: 'Sugestão de visual dos dados',
   triagem_search: 'Pesquisa da triagem',
   revisao: 'Revisão final do texto (Haiku)',
   claude: 'Escrita e ajustes (sem pesquisa)',
@@ -16556,7 +16925,7 @@ function restoreSnap(snap, sessionId) {
       if (S.cards[i] && imgObj && imgObj.src) {
         S.cards[i].bg.imageSrc  = imgObj.src;
         S.cards[i].bg.imageMime = imgObj.mime || 'image/jpeg';
-        S.cards[i].bg.type      = 'image';
+        if (!S.cards[i].viz?.antes) S.cards[i].bg.type = 'image';   // com o visual ligado, a foto fica guardada
         anyImg = true;
       }
     });
