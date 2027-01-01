@@ -5975,21 +5975,13 @@ function _normProvas(list, used) {
   });
 }
 // Uso de cada prova: 'card' (vira box de evidência), 'texto' (só na narrativa) ou 'fora' (descartada).
-// Sem escolha do usuário: segue a sugestão da IA (até 2, de pontos diferentes); sessões antigas: só a 1ª vira card.
+// Sem escolha do usuário: o dado entra no texto do card e a fonte vai pequena no rodapé. A caixa de notícia é opcional.
 function _initProvaUsos(lista) {
   if (!lista.length || lista.some(p => p.uso)) return lista;
-  const pontos = new Set();
-  let n = 0;
-  const sugeridas = lista.filter(p => p.card === true);
-  lista.forEach((p, i) => {
-    const ponto = (p.ponto || p.sustenta || '').toLowerCase().trim();
-    const quer = sugeridas.length ? p.card === true : i === 0;
-    if (quer && n < 2 && !(ponto && pontos.has(ponto))) { p.uso = 'card'; n++; if (ponto) pontos.add(ponto); }
-    else p.uso = 'texto';
-  });
+  lista.forEach(p => { p.uso = 'texto'; });
   return lista;
 }
-const PROVA_USOS = [['card', 'Card de prova', 'Vira o box com manchete e dado'], ['texto', 'Só no texto', 'O dado entra na narrativa, sem box'], ['fora', 'Não usar', 'Fica de fora do carrossel']];
+const PROVA_USOS = [['texto', 'No texto', 'O dado entra no card e a fonte aparece pequena no rodapé'], ['card', 'Caixa de notícia', 'Mostra veículo, manchete e dado numa caixa no meio do card'], ['fora', 'Não usar', 'Fica de fora do carrossel']];
 // Leitor de tela: o grupo diz de qual prova é, cada botão diz a opção + o que ela faz, e qual está escolhida (aria-pressed)
 function _provaUsoChips(p, rerender) {
   return `<div class="pv-usos" role="group" aria-label="Uso da prova ${p.id}">${PROVA_USOS.map(([k, l, d]) => {
@@ -7323,6 +7315,8 @@ function _buildCardsV2(items, tpl, b) {
     } else if (card.evidence) card.evidence.visible = false;
     card.ctaSrc = it.ctaText || '';
     card.provas = it.provas || [];
+    const fonteTxt = it.role === 'capa' || it.role === 'fechamento' ? '' : _fonteDasProvas(card.provas);
+    if (it.fonte || fonteTxt) card.fonte = it.fonte ? { ...it.fonte } : { visible: true, text: fonteTxt };
     if (it.drag) card.drag = JSON.parse(JSON.stringify(it.drag));
     if (it.role === 'fechamento' && !it.ctaText) card.cta.visible = false;   // sem chamada: nada de botão com texto de exemplo
     if (it.role === 'fechamento' && it.ctaText) {
@@ -8132,6 +8126,7 @@ function renderFinal() {
       <div class="post-card">
         <div class="post-card-header">
           <div class="post-card-title">Descrição do post</div>
+          <button class="post-card-copy" id="btn-fontes-desc" style="display:none;margin-left:auto;margin-right:6px;" onclick="alternarFontesDesc()"></button>
           <button class="post-card-copy" onclick="copyPostText('post-descricao')">Copiar</button>
         </div>
         <div class="post-card-body" id="post-descricao"><div class="post-card-loading"><div class="post-generating"></div> Gerando...</div></div>
@@ -8178,6 +8173,7 @@ function renderFinal() {
       const dEl = document.getElementById('post-descricao'), cEl = document.getElementById('post-comentario');
       if (dEl) dEl.textContent = S.postDescricao;
       if (cEl) cEl.textContent = S.postComentario || '';
+      _botaoFontesDesc();
     } else generatePostContent();
     // Init image guide — lazy load via IntersectionObserver
     initImageGuide();
@@ -8328,9 +8324,10 @@ function _textTopPx(card) {
 }
 function _textBottomPx(card) {
   const hasFooter = (card.footer ? card.footer.visible : card.pageNum?.visible) && (card.footer?.template || 'numeric') !== 'none';
+  const f = _fonteOn(card) ? 12 : 0;   // espaço da fonte pequena
   if (card.cta.visible) return card.cta.para && card.cta.text ? 20 + _ctaParaH(card) + 14 : 70;
   if (card.avatar.visible && card.avatar.placement === 'bottom') return card.avatar.style === 'profile' ? 80 : 20 + AV.D + 14;
-  return hasFooter ? 28 : 20;
+  return (hasFooter ? 28 : 20) + f;
 }
 
 // Destaque do template: como as palavras marcadas com **...** aparecem
@@ -8400,7 +8397,7 @@ function _vizNum(txt) {
 }
 function _vizFmt(x, p = 1) {
   const v = x.num * p;
-  return (x.pre ? x.pre + (/[$€£]$/.test(x.pre) ? ' ' : '') : '') + v.toLocaleString('pt-BR', { minimumFractionDigits: x.casas, maximumFractionDigits: x.casas }) + (x.suf ? (x.suf[0] === '%' ? '' : ' ') + x.suf : '');
+  return (x.pre ? x.pre + (/[\p{L}$€£]$/u.test(x.pre) ? ' ' : '') : '') + v.toLocaleString('pt-BR', { minimumFractionDigits: x.casas, maximumFractionDigits: x.casas }) + (x.suf ? (/^[%+°ºª]/.test(x.suf) ? '' : ' ') + x.suf : '');
 }
 // Lê as linhas digitadas. Devolve { itens } ou { erro } com o que falta
 function _vizDados(v) {
@@ -8449,7 +8446,7 @@ function _vizDesenhar(c, card, w, h, t) {
   const quebra = (s, max, tam, peso) => { fonte(tam, peso); const o = []; let l = ''; for (const p of s.split(/\s+/)) { const n = l ? l + ' ' + p : p; if (c.measureText(n).width > max && l) { o.push(l); l = p; } else l = n; } o.push(l); return o; };
   const mg = Math.max(0, _padX(card) - (320 - w) / 2); w -= mg * 2;   // mesma margem do texto do card
   c.save(); c.translate(mg, 0); c.textBaseline = 'alphabetic';
-  const pe = v.fonte ? 15 : 0, H = h - pe;
+  const H = h;
 
   if (v.tipo === 'numero') {
     const it = D.itens[0], temBarra = D.partes.length || it.x.suf[0] === '%' && it.x.num <= 100;
@@ -8496,7 +8493,6 @@ function _vizDesenhar(c, card, w, h, t) {
       ls.forEach((l, k) => txt(l, x + 13, y + fs * 0.35 + (k - (ls.length - 1) / 2) * fs * 1.22, fs, peso, q.forte ? tx : mut, 'left', vis));
     });
   }
-  if (v.fonte) { const s = 'Fonte: ' + v.fonte; txt(s, 0, h - 2, cabe(s, w, 7.6, 500, 5.5), 500, mut); }
   c.restore();
 }
 
@@ -8522,7 +8518,7 @@ function tocarViz(idx) {
   const t0 = performance.now();
   const q = n => {
     const t = Math.max(0, (n - t0) / 1000);
-    if (S.cards[idx]?.viz?.modo !== 'animado' || !_vizPintar(idx, Math.min(t, VIZ_DUR)) || t >= VIZ_DUR) { delete _vizTocando[idx]; return; }
+    if (S.cards[idx]?.viz?.modo !== 'animado' || !_vizPintar(idx, Math.min(t, VIZ_DUR)) || t >= VIZ_DUR) { delete _vizTocando[idx]; _vizPintar(idx); return; }
     _vizTocando[idx] = requestAnimationFrame(q);
   };
   _vizTocando[idx] = requestAnimationFrame(q);
@@ -8546,6 +8542,7 @@ function _vizAplicar(card, modo) {
       title: pega(card.title, ['size', 'color', 'offsetY']), body: pega(card.body, ['size', 'color', 'offsetY']), textAnchor: card.textAnchor || 'center', overlay: !!card.overlay?.visible, drag: card.drag || null, prova: !!card.evidence?.visible }));
   }
   card.viz.modo = modo;
+  if (!card.fonte && card.viz.fonte) card.fonte = { visible: true, text: card.viz.fonte };
   const g = card.bg;
   if (!/^#[0-9a-f]{6}$/i.test(g.color || '')) g.color = getBrand().light || '#f5f2eb';
   const bH = card.viz.altura || VIZ_ALTURA[card.viz.tipo];
@@ -8566,6 +8563,7 @@ function setCardViz(idx, modo) {
     const erro = _vizDados(card.viz).erro, ligou = !erro && _vizAplicar(card, modo);
     window._vizMsg = erro ? { idx, t: erro } : ligou ? null : { idx, t: 'O texto deste card é longo e não deixou espaço para o visual. Encurte o texto e tente de novo.' };
   }
+  cancelAnimationFrame(_vizTocando[idx]); delete _vizTocando[idx];   // troca no meio da animação: pinta o quadro final
   refreshCard(idx); renderCardSidebar();
   if (_vizModo(card) === 'animado') tocarViz(idx);
 }
@@ -8580,6 +8578,89 @@ function setVizCampo(idx, campo, valor) {
   if (on && !d.erro && (campo === 'tipo' || campo === 'altura')) _vizAplicar(card, card.viz.modo);
   const av = document.getElementById('viz-aviso'); if (av) av.textContent = d.erro || d.aviso || '';
   clearTimeout(_vizEdT); _vizEdT = setTimeout(() => { refreshCard(idx); if (campo === 'tipo') renderCardSidebar(); }, campo === 'tipo' ? 0 : 250);
+}
+
+// ── FONTE NO RODAPÉ ──
+// Uma linha bem pequena embaixo do card: card.fonte = { visible, text }. Com a caixa de notícia ligada não aparece (ela já mostra a fonte).
+function _fonteTexto(card) { return (card?.fonte ? (card.fonte.visible ? card.fonte.text : '') : (_vizOn(card) ? card.viz.fonte : '') || '').trim(); }
+function _fonteOn(card) { return !!_fonteTexto(card) && !card.cta?.visible && !(card.avatar?.visible && card.avatar.placement === 'bottom') && !_evidenceOn(card); }
+function _fonteDasProvas(ids) {
+  const nomes = (ids || []).map(id => _provasList().find(p => p.id === id)).filter(p => p && p.uso !== 'fora').map(_vizFonte).filter(Boolean);
+  return [...new Set(nomes)].slice(0, 2).join(' · ');
+}
+function _fonteLayout(card) {
+  const ctx = (_fonteLayout._c || (_fonteLayout._c = document.createElement('canvas'))).getContext('2d');
+  const rodape = (card.footer ? card.footer.visible : card.pageNum?.visible) && (card.footer?.template || 'numeric') !== 'none';
+  const font = card.body.fontFamily || "'Roboto', sans-serif", max = 320 - 2 * _padX(card), k = _hexRgb(_inkFor(_bodyBg(card)));
+  let texto = 'Fonte: ' + _fonteTexto(card), fs = 6.8;
+  const larg = t => { ctx.font = `400 ${fs}px ${font}`; return ctx.measureText(t).width; };
+  while (fs > 5.6 && larg(texto) > max) fs -= 0.1;
+  if (larg(texto) > max) { while (texto.length > 12 && larg(texto + '…') > max) texto = texto.slice(0, -1); texto = texto.trimEnd() + '…'; }
+  return { texto, fs, font, x: _padX(card), base: 400 - (rodape ? 24 : 15), cor: `rgba(${k[0]},${k[1]},${k[2]},0.66)` };
+}
+function _fonteHtml(card) {
+  const L = _fonteLayout(card);
+  return `<div data-fonte style="position:absolute;left:${L.x}px;right:0;top:${L.base - L.fs}px;font:400 ${L.fs}px/${L.fs}px ${L.font.replace(/"/g, "'")};color:${L.cor};white-space:nowrap;z-index:6;pointer-events:none;">${_escHtml(L.texto)}</div>`;
+}
+function _drawFonte(ctx, card, SC) {
+  const L = _fonteLayout(card);
+  ctx.save(); ctx.font = `400 ${L.fs * SC}px ${L.font}`; ctx.fillStyle = L.cor; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(L.texto, L.x * SC, (L.base - L.fs * 0.14) * SC); ctx.restore();
+}
+function _refazTexto(card) { fitCardText(card); _layoutBoxText(card); }
+function toggleFonte(idx) {
+  const c = S.cards[idx], on = c.fonte ? c.fonte.visible : !!_fonteTexto(c);
+  const ids = c.evidence?.provaId && !(c.provas || []).length ? [c.evidence.provaId] : c.provas;
+  c.fonte = { visible: !on, text: c.fonte?.text || c.viz?.fonte || _fonteDasProvas(ids) || '' };
+  _refazTexto(c); refreshCard(idx); renderCardSidebar();
+}
+let _fonteEdT = null;
+function setFonteTexto(idx, v) {
+  S.cards[idx].fonte = { visible: true, text: v };
+  clearTimeout(_fonteEdT); _fonteEdT = setTimeout(() => refreshCard(idx), 200);
+}
+// Troca a caixa de notícia pela fonte pequena no rodapé
+function tirarCaixaNoticia(idx) {
+  const c = S.cards[idx], ev = c.evidence; if (!ev) return;
+  const pv = _provasList().find(p => p.id === ev.provaId);
+  c.fonte = { visible: true, text: pv ? _vizFonte(pv) : [ev.veiculo, ev.data].filter(Boolean).join(', ') };
+  ev.visible = false; c.bg.boxMode = false; c.bg.boxManual = null; c.drag = null;
+  c.textAnchor = 'center'; c.title.offsetY = 0; c.body.offsetY = 0;
+  c.title.size = Math.max(c.title.size, 26); c.body.size = Math.max(c.body.size, 13);
+  _ensureContrast(c); fitCardText(c);
+  refreshCard(idx); renderCardSidebar();
+}
+function _fontePainel(card, idx, toggle) {
+  const on = card.fonte ? card.fonte.visible : !!_fonteTexto(card);
+  const txt = card.fonte ? card.fonte.text : _fonteTexto(card);
+  return `<div style="display:flex;flex-direction:column;gap:8px;">${toggle('Mostrar no rodapé do card', on, `toggleFonte(${idx})`)}
+    ${on ? `<input aria-label="Fonte do card" value="${_escHtml(txt || '').replace(/"/g, '&quot;')}" oninput="setFonteTexto(${idx},this.value)" placeholder="Veículo, data"
+      style="width:100%;padding:7px 9px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink);font-size:0.8rem;font-family:'Roboto',sans-serif;"/>` : ''}</div>`;
+}
+// Linha "Fontes: ..." no fim da descrição: entra sozinha e a pessoa pode tirar
+function _linhaFontes() {
+  const todas = _provasList().filter(p => p.uso !== 'fora');
+  const ids = new Set((S.cards || []).flatMap(c => [...(c.provas || []), _evidenceOn(c) ? c.evidence.provaId : '', _vizOn(c) ? c.viz.provaId : '']).filter(Boolean));
+  const usadas = todas.filter(p => ids.has(p.id));
+  const nomes = (usadas.length ? usadas : todas).map(p => (p.fonte_veiculo || p.origem || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim()).filter(n => n && !/^material enviado$/i.test(n));
+  return nomes.length ? 'Fontes: ' + [...new Set(nomes)].slice(0, 6).join(', ') : '';
+}
+const _RE_FONTES = /\n*^Fontes: [^\n]*$/m;
+function _botaoFontesDesc() {
+  const b = document.getElementById('btn-fontes-desc'); if (!b) return;
+  const tem = _RE_FONTES.test(S.postDescricao || '');
+  b.style.display = tem || (S.postDescricao && _linhaFontes()) ? '' : 'none';
+  b.textContent = tem ? 'Tirar fontes' : 'Incluir fontes';
+}
+function alternarFontesDesc() {
+  const d = S.postDescricao || '', cred = (S.roteiro?.credito || '').trim();
+  if (_RE_FONTES.test(d)) S.postDescricao = d.replace(_RE_FONTES, '').trim();
+  else {
+    const base = cred && d.endsWith(cred) ? d.slice(0, -cred.length).trim() : d;
+    S.postDescricao = _montarDescricao([base, _linhaFontes()].filter(Boolean).join('\n\n'), cred);
+  }
+  const el = document.getElementById('post-descricao'); if (el) el.textContent = S.postDescricao;
+  _botaoFontesDesc(); autoSave();
 }
 
 // Veículo e data, sem repetir a data quando ela já vem no nome do veículo
@@ -8667,8 +8748,7 @@ function _vizPainel(card, idx) {
       <select aria-label="Tipo de visual" onchange="setVizCampo(${idx},'tipo',this.value)" style="${campo}">${Object.entries(VIZ_TIPOS).map(([k, l]) => `<option value="${k}" ${v.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <div><div class="field-label" style="margin-bottom:5px;">Dados, um por linha: ${v.tipo === 'tempo' ? 'data | o que aconteceu' : 'valor | descrição'}</div>
         <textarea rows="4" oninput="setVizCampo(${idx},'linhas',this.value)" placeholder="${v.tipo === 'tempo' ? '1997 | nasce o logo&#10;*2026 | marca nova&#10;2030 | fim da troca' : v.tipo === 'comparacao' ? '3,9 mil | agências&#10;*11 | com a marca nova' : '24,6 mil | pontos de atendimento'}" style="${campo}min-height:0;height:auto;resize:vertical;">${_escHtml(v.linhas || '')}</textarea>
-        <div style="font-size:0.66rem;color:var(--muted);margin-top:3px;">Comece a linha com * para destacar.</div></div>
-      <div><div class="field-label" style="margin-bottom:5px;">Fonte</div><input value="${_escHtml(v.fonte || '').replace(/"/g, '&quot;')}" oninput="setVizCampo(${idx},'fonte',this.value)" placeholder="Veículo, data" style="${campo}"/></div>` : ''}
+        <div style="font-size:0.66rem;color:var(--muted);margin-top:3px;">Comece a linha com * para destacar.</div></div>` : ''}
     ${(() => { const pv = (sug && modo === 'sem' ? sug : v).provaId, p = pv && (aberto || sug) ? _provasList().find(x => x.id === pv) : null;
       return p ? nota(`<strong>Confira com a prova:</strong> ${_escHtml(p.dado || p.manchete_pt)}${p.fonte_url ? ` <a href="${_escHtml(p.fonte_url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">↗ Ver fonte</a>` : ''}`) : ''; })()}
     <div id="viz-aviso" aria-live="polite" style="font-size:0.7rem;line-height:1.45;color:#c2410c;">${_escHtml(d.erro || d.aviso || msg || '')}</div>
@@ -9126,6 +9206,7 @@ function renderCardHtml(card, idx, total) {
   }
 
   // Layer: footer — position handled inside brandFooterHtml (incl. swap)
+  if (_fonteOn(card)) layers += _fonteHtml(card);
   if (card.footer ? card.footer.visible : card.pageNum?.visible) {
     const _fMode = card.footer?.colorMode || card.pageNum?.colorMode || 'auto';
     const _fDark = _fMode==='light' ? true : _fMode==='dark' ? false : cardBgIsDark(card);
@@ -10647,8 +10728,10 @@ function renderCardSidebar() {
       >${_escHtml(ev?.[field] || '')}</textarea></div>`;
   const pvEv = ev?.provaId ? _provasList().find(p => p.id === ev.provaId) : null;
   const vizSection = card.bg.type === 'video' ? '' : section('viz', '', 'Visual do dado', _vizPainel(card, idx), card.vizSug && _vizModo(card) === 'sem' ? 'sugestão' : '');
-  const evidenceSection = (ev && ev.visible && !_vizOn(card)) ? section('evidence', '', 'Prova / Fonte', `
+  const fonteSection = card.cta?.visible || card.layout === 'cover' || _evidenceOn(card) ? '' : section('fonte', '', 'Fonte', _fontePainel(card, idx, toggle));
+  const evidenceSection = (ev && ev.visible && !_vizOn(card)) ? section('evidence', '', 'Caixa de notícia', `
     <div style="display:flex;flex-direction:column;gap:8px;">
+      <button onclick="tirarCaixaNoticia(${idx})" style="padding:8px;border-radius:6px;border:1.5px solid var(--border);background:transparent;cursor:pointer;font-size:0.75rem;color:var(--ink2);">Tirar a caixa e deixar só a fonte no rodapé</button>
       ${evField('Manchete (em português)', 'manchete', 3)}
       ${evField('Dado que responde', 'dado', 3)}
       ${evField('Origem (estudo, instituição)', 'origem', 1)}
@@ -10825,7 +10908,7 @@ function renderCardSidebar() {
   if (_mobEdActive()) {
     sidebarBody.innerHTML = '';
     _mobRenderSheet({ idx, card, palette, slider, toggle, batchUploadBtn,
-      sections: { bg: bgSection, overlay: overlaySection, tag: tagSection, title: titleSection, body: bodySection, evidence: vizSection + evidenceSection, components: componentsSection } });
+      sections: { bg: bgSection, overlay: overlaySection, tag: tagSection, title: titleSection, body: bodySection, evidence: vizSection + evidenceSection + fonteSection, components: componentsSection } });
     return;
   }
   sidebarBody.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px;">
@@ -10837,6 +10920,7 @@ function renderCardSidebar() {
     ${titleSection}
     ${bodySection}
     ${evidenceSection}
+    ${fonteSection}
     ${componentsSection}
     ${addRemoveSection}
   </div>`;
@@ -12920,7 +13004,7 @@ async function applyTemplateV2(tpl) {
     provas: (c.evidence?.visible && c.evidence.provaId) ? [c.evidence.provaId] : (c.provas || []),
     drag: c.drag || null, boxManual: c.bg.boxManual || null,
     imageSrc: c.bg.imageSrc || null, imageMime: c.bg.imageMime || null, imgNaturalW: c.bg.imgNaturalW, imgNaturalH: c.bg.imgNaturalH,
-    photoLum: c.bg.photoLum, viz: c.viz || null, vizSug: c.vizSug || null, vizVisto: !!c.vizVisto,
+    photoLum: c.bg.photoLum, fonte: c.fonte || null, viz: c.viz || null, vizSug: c.vizSug || null, vizVisto: !!c.vizVisto,
   }));
   await _preloadTemplateFonts(tpl, b);
   S.cards = _buildCardsV2(items, tpl, b);
@@ -13114,7 +13198,7 @@ function copyPostText(id) {
   const el = document.getElementById(id);
   if (!el) return;
   navigator.clipboard.writeText(el.textContent).then(() => {
-    const btn = el.parentElement?.querySelector('.post-card-copy');
+    const btn = el.parentElement?.querySelector('.post-card-copy:not(#btn-fontes-desc)');
     if (btn) { btn.textContent = '✓'; setTimeout(() => { btn.textContent = 'Copiar'; }, 1800); }
   });
 }
@@ -13197,10 +13281,11 @@ JSON sem markdown:
     // A IA não escreve CTA nem hashtags: tira linhas de hashtag que tenham escapado
     const corpo = String(data.descricao || '').split('\n').filter(l => !/^\s*#/.test(l)).join('\n').trim();
     const tags = [...new Set((data.hashtags || []).map(_hashtag).filter(Boolean))].slice(0, 3).join(' ');
-    const desc = [corpo, cta, tags].filter(Boolean).join('\n\n');
+    const desc = [corpo, cta, tags, _linhaFontes()].filter(Boolean).join('\n\n');
     S.postDescricao = _montarDescricao(desc, S.roteiro?.credito);
     S.postComentario = _limparComentario(data.primeiro_comentario || '', t.tema_central || '');
     if (descEl) descEl.textContent = S.postDescricao;
+    _botaoFontesDesc();
     if (commEl) commEl.textContent = S.postComentario;
     autoSave();
   } catch(err) {
@@ -13954,6 +14039,7 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
       ctx.restore();
     }
   }
+  if (_fonteOn(card)) _drawFonte(ctx, card, SC);
   const _footerVisible = card.footer ? card.footer.visible : card.pageNum?.visible;
   const _footerTemplate = card.footer?.template || 'numeric';
   if (_footerVisible && _footerTemplate !== 'none') {
