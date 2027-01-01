@@ -807,6 +807,10 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .trend-lente.l-paralelo { background: rgba(255,149,0,0.15); color: #c46f00; }
 .trend-lente.l-contraponto { background: rgba(255,59,48,0.13); color: #d8382e; }
 .trend-lente.l-memoria { background: rgba(142,142,147,0.18); color: var(--ink2); }
+.trend-delicado { font-size: 0.7rem; line-height: 1.4; padding: 7px 10px; border-radius: 8px; border-left: 4px solid #e08600; background: rgba(255,149,0,0.14); color: var(--ink); }
+.trend-delicado.forte { border-left-color: #d8382e; background: rgba(255,59,48,0.12); }
+.trend-guia { font-size: 0.74rem; line-height: 1.5; color: var(--ink2); background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.trend-guia a { color: var(--accent); font-weight: 600; }
 .trend-terr { font-size: 0.62rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink2); }
 .trend-titulo { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 0.95rem; line-height: 1.35; color: var(--ink); }
 .trend-card.lead .trend-titulo { font-size: 1.2rem; }
@@ -3358,6 +3362,7 @@ body.mob-ed-open { overflow:hidden; }
 • Por que ela existe? Para onde quer ir?
 • Sobre o que quer aparecer falando? E sobre o que nunca?
 • Que assuntos do mundo podem se ligar a ela (esporte, cultura, tecnologia, comportamento...)?
+• Casos delicados do seu meio (lesão, crime, abuso): quer ver ou prefere que não apareçam?
 • Tom: mais popular ou mais técnico?"></textarea>
           <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap;">
             <button type="button" id="brand-linha-btn" onclick="organizarLinhaEditorial()" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:0.72rem;font-weight:600;cursor:pointer;font-family:inherit;">✦ Organizar com IA</button>
@@ -6206,7 +6211,7 @@ ${nome ? `Marca: ${nome}\n` : ''}${nicho ? `Nicho: ${nicho}\n` : ''}${tagline ? 
 O QUE A MARCA DISSE (entre as marcas <<< e >>>):
 <<<${bruto.slice(0, 4000)}>>>
 
-Organize isso numa LINHA EDITORIAL clara, em português, em 3ª pessoa ("A marca fala de..."), com 4 a 7 frases curtas cobrindo: o que a empresa faz e vende; para quem; por que existe e para onde vai; sobre o que fala e como liga assuntos do mundo ao negócio dela; sobre o que NÃO fala; o tom (popular ou técnico). Use só o que a marca disse: não invente serviços, clientes ou números. Sem jargão de marketing.
+Organize isso numa LINHA EDITORIAL clara, em português, em 3ª pessoa ("A marca fala de..."), com 4 a 7 frases curtas cobrindo: o que a empresa faz e vende; para quem; por que existe e para onde vai; sobre o que fala e como liga assuntos do mundo ao negócio dela; sobre o que NÃO fala (e, só se a marca disser, se quer ou não ver casos delicados do meio dela); o tom (popular ou técnico). Use só o que a marca disse: não invente serviços, clientes ou números. Sem jargão de marketing.
 Sugira também 6 a 8 TERRITÓRIOS de conversa (1 a 4 palavras cada) para buscar temas em alta, bem diferentes entre si e coerentes com a linha.
 
 Responda APENAS com JSON: {"linha":"","territorios":["",""]}`;
@@ -15659,13 +15664,23 @@ function _trSetTerritorios(d, brandId) {
   if (Array.isArray(d?.territorios) && d.territorios.length) { TR.territorios = d.territorios; TR.territoriosBrand = brandId; }
 }
 
+// O que falta na identidade da marca para a pesquisa ficar com a cara dela
+function _trGuiaMarca(bb) {
+  if (!bb.nicho || bb.linha.trim().length >= 120) return '';   // com a linha pronta, a IA monta os territórios sozinha
+  const falta = [];
+  falta.push('a <strong>linha editorial</strong> (o que a marca faz, para quem e sobre o que fala)');
+  if (bb.territorios.length < 4) falta.push('os <strong>territórios</strong> (os assuntos do seu meio)');
+  return `<div class="trend-guia">Sua pesquisa ainda está genérica. Quanto mais a ferramenta souber da marca, mais perto do seu nicho ela procura. Falta preencher ${falta.join(' e ')}. <a href="#" onclick="event.preventDefault();openBrand();setTimeout(()=>{const e=document.getElementById('brand-linha');e?.scrollIntoView({block:'center'});e?.focus()},250)">Completar a marca →</a></div>`;
+}
+
 function _trCards(list, origem) {
   return `<div class="trends-grid">${list.map((t, i) => {
     const id = origem + i; TR.items[id] = t;
     const meta = [t.fonte, t.data].filter(Boolean).map(_trEsc).join(' · ');
     return `<article class="trend-card ${i === 0 ? 'lead' : ''}">
       ${t.lente || t.territorio ? `<div class="trend-tags">${t.lente ? `<span class="trend-lente l-${_trEsc(t.lente.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))}">${_trEsc(t.lente)}</span>` : ''}${t.territorio ? `<span class="trend-terr">${_trEsc(t.territorio)}</span>` : ''}</div>` : ''}
-      <div class="trend-meta">${meta}${t.url ? ` · <a href="${_trEsc(t.url)}" target="_blank" rel="noopener">ver matéria ↗</a>` : ''}</div>
+      ${t.delicado ? `<div class="trend-delicado ${/abuso/.test(t.delicado) ? 'forte' : ''}"><strong>Assunto delicado: ${_trEsc(t.delicado)}.</strong> Leia as matérias antes de decidir se combina com a sua marca.</div>` : ''}
+      <div class="trend-meta">${meta}${t.url ? ` · <a href="${_trEsc(t.url)}" target="_blank" rel="noopener">ver matéria ↗</a>` : ''}${t.url2 ? ` · <a href="${_trEsc(t.url2)}" target="_blank" rel="noopener">também em ${_trEsc(t.fonte2 || 'outro veículo')} ↗</a>` : ''}</div>
       <div class="trend-titulo">${_trEsc(t.titulo)}</div>
       ${t.resumo ? `<div class="trend-resumo">${_trEsc(t.resumo)}</div>` : ''}
       ${t.ponte ? `<div class="trend-ponte">${_trEsc(t.ponte)}</div>` : ''}
@@ -15726,7 +15741,7 @@ function _trPaint() {
       <div class="trends-sub">${sub}</div>
       <button class="trends-ir-ideia" onclick="document.querySelector('.sidebar')?.scrollIntoView({ behavior: 'smooth' })">Prefiro escrever minha ideia ↓</button></div>
       ${tabs}
-    </div>${terrBox}${body}${err}`;
+    </div>${terrBox}${TR.tab === 'nicho' ? _trGuiaMarca(bb) : ''}${body}${err}`;
 }
 
 async function loadTrendsNicho(force) {
@@ -15761,8 +15776,9 @@ function startFromTrend(id) {
 
 ASSUNTO EM ALTA: ${t.titulo}
 ${t.resumo || ''}
-Fonte: ${t.fonte || ''}${t.data ? ' (' + t.data + ')' : ''}${t.url ? ' — ' + t.url : ''}
-Ligação com o nicho: ${t.ponte || ''}${temaUsuario ? `\nTema que a pessoa quer abordar: ${temaUsuario}` : ''}`;
+Fonte: ${t.fonte || ''}${t.data ? ' (' + t.data + ')' : ''}${t.url ? ' — ' + t.url : ''}${t.url2 ? `
+Também em: ${t.fonte2 || ''} — ${t.url2}` : ''}
+Ligação com o nicho: ${t.ponte || ''}${temaUsuario ? `\nTema que a pessoa quer abordar: ${temaUsuario}` : ''}${t.delicado ? '\nASSUNTO DELICADO: tom sóbrio, sem piada nem detalhe gráfico, sem identificar vítima. Diga a situação exatamente como a fonte diz (suspeito, preso, réu e condenado são coisas diferentes).' : ''}`;
   S.trendSource = { titulo: t.titulo, veiculo: t.fonte || '', url: t.url || '', data: t.data || null, relevancia: 'Alta', gancho: t.gancho };
   S.sources = [S.trendSource];
   initSidebar();
