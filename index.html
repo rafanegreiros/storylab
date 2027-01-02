@@ -2913,9 +2913,20 @@ body.mob-ed-open { overflow:hidden; }
 .tpl-mini-card .box-edge, .tpl-mini-card .drag-reset { display:none; }
 @media (max-width: 768px) {
   .rt-acts button { padding:5px 9px; } .rt-mc { flex-basis:78px; }
-  /* No celular a barra lateral rola com a página (fixa, cobria metade da tela) */
-  .sidebar { position: relative; top: auto; }
 }
+.viz-conv { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 16px; margin:0 0 16px; border:1.5px solid var(--border); border-radius:12px; background:var(--surface); font-size:0.85rem; line-height:1.45; color:var(--ink); }
+.viz-conv-b { display:flex; flex-wrap:wrap; gap:8px; }
+.viz-conv button { min-height:36px; padding:0 14px; border-radius:18px; border:1.5px solid var(--accent); background:transparent; color:var(--accent); font:600 0.8rem 'Roboto',sans-serif; cursor:pointer; }
+.viz-conv button:hover { background:var(--accent); color:#fff; }
+.viz-conv button.fora { border-color:transparent; color:var(--ink2); }
+.viz-conv button.fora:hover { background:var(--surface2); color:var(--ink); }
+.viz-conv button { white-space:nowrap; }
+@media (max-width: 768px) { .viz-conv button { min-height:42px; } }
+#viz-convite-mob .viz-conv { margin:0; border:0; border-bottom:1px solid var(--border); border-radius:0; padding:10px 12px; font-size:0.8rem; gap:8px; }
+#mob-editor:has(.me-sheet.open) #viz-convite-mob { display:none; }
+#viz-convite-mob .viz-conv-b { flex-wrap:nowrap; overflow-x:auto; width:100%; scrollbar-width:none; }
+/* Em uma coluna (celular e janela estreita) a barra lateral rola com a página (fixa, cobria os cards) */
+@media (max-width: 860px) { .sidebar { position: relative; top: auto; } }
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -6359,7 +6370,9 @@ const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
 - REGRA E ÓRGÃO CERTOS: norma, lei ou conselho só entra se valer para a profissão ou o setor da história. Regra do Conselho de Medicina não vale para fisioterapeuta, dentista ou psicólogo. Na dúvida, deixe fora.
 - PROVA NO LUGAR: cada fonte sustenta só o que ela diz. Não estique uma matéria para apoiar outra ideia, nem use o nome do veículo para dar peso à sua opinião.
 - Inclua ressalvas honestas quando as evidências tiverem limites ou divergências.
-- ATRIBUIÇÃO COM NOME: toda afirmação apoiada em fonte diz QUEM afirma (instituição, veículo, empresa ou pessoa, como nas PROVAS). PROIBIDO atribuir sem nome: "especialistas apontam", "segundo especialistas", "análise de especialistas", "estudos mostram", "pesquisas indicam", "dados revelam", "muitos acreditam". Sem fonte com nome, a frase vira leitura do próprio perfil (afirmação direta) ou sai do texto.
+- FONTE FICA NO RODAPÉ: o card já mostra o veículo embaixo do texto. NÃO escreva no texto, na virada, no destaque nem na manchete o nome do jornal, portal, revista ou site que só noticiou ("segundo o Portal X", "de acordo com a Revista Y", "a Y publicou", "em matéria do X"). Conte o fato direto: em vez de "Segundo o Portal X, a marca fechou 30 lojas", escreva "A marca fechou 30 lojas".
+- QUEM CONTINUA COM NOME: quem faz parte do fato, citado UMA vez: o autor do estudo ou da medição ("Harvard acompanhou 4 mil pessoas"), a empresa ou a pessoa que declarou algo ("a Caixa informou", "o designer conta"), sem dizer a qual veículo falou (não escreva "declarou à Revista Y"). Também diga de quem é: opinião, previsão, estimativa, acusação, investigação ou ponto em disputa nunca vira fato seu, e versões diferentes dizem quem conta cada uma. Nesses casos, prefira quem falou ao veículo que publicou; só use o veículo se a apuração for dele.
+- SEM ATRIBUIÇÃO VAGA: PROIBIDO "especialistas apontam", "segundo especialistas", "análise de especialistas", "estudos mostram", "pesquisas indicam", "dados revelam", "muitos acreditam", "segundo informação de dezembro". Se a data importa, ela entra no fato ("Em dezembro de 2024, a previsão era..."). Diga quem fez o estudo, conte o fato direto, ou tire do texto.
 - CASO CONCRETO: se o INSUMO traz um caso (marca, empresa, pessoa ou evento com nome), ele é o fio da história e aparece pelo nome em pelo menos 2 blocos, não só na abertura. O tema geral é explicado ATRAVÉS do caso; nunca use a notícia só como isca.
 - Toda frase completa: sujeito, verbo e complemento. Releia cada parágrafo e confira que nenhuma palavra ficou faltando (ex.: "é de — não de" está errado; o certo é "é de posicionamento, não de estética").
 - Terceira pessoa (sem "você") nos blocos. No final (entrega, conclusao e cta) fale direto com "você".
@@ -6733,6 +6746,7 @@ function editRoteiro(path, el) {
 // (troca de trecho exato) e mostra o resto para o usuário conferir. Checagens locais (grátis) + 1 chamada barata.
 const REVISAO_IA = { model: 'claude-haiku-5-5', kind: 'revisao' };
 const _ATRIB_VAGA = /\b(especialistas?\s+(apontam|afirmam|dizem|indicam|alertam|recomendam|explicam|acreditam|concordam)|segundo\s+(os\s+)?especialistas|(an[aá]lises?|opini[aã]o)\s+de\s+especialistas|de\s+acordo\s+com\s+especialistas|(estudos|pesquisas|dados|levantamentos|n[uú]meros)\s+(recentes\s+)?(mostram|indicam|revelam|apontam|sugerem|comprovam)|(estudos|pesquisas)\s+recentes|muitos\s+(acreditam|dizem|afirmam)|sabe-se\s+que|[ée]\s+consenso)\b/i;
+const _BASTIDOR = /\b((as|nas|das|pelas)\s+(fontes|provas|evid[êe]ncias)|(o|no|do|pelo)\s+(material|insumo)\s+(n[ãa]o|dispon|informa|pesquisad|enviad)|n[ãa]o\s+h[áa]\s+(dados|fontes|informa[çc][õo]es)\s+(sobre|que)|fontes?\s+(pesquisad|consultad|dispon))/i;
 const _PALAVRA_FALTANDO = /(^|[\s(])(de|da|do|das|dos|em|no|na|nos|nas|ser|com|para|por|pelo|pela|ao|à|aos|às|um|uma|os|as|seu|sua)\s+(—|–|-\s|[,.;:!?])/i;
 
 function _roteiroCampos(r) {
@@ -6807,12 +6821,14 @@ ${_hojePrompt()}
 
 CONFIRA EM CADA CAMPO:
 1. Frase incompleta ou palavra faltando (ex.: "o diagnóstico costuma ser de — não de estética" → falta "posicionamento"). Complete com a palavra que o contexto pede.
-2. Atribuição sem nome ("especialistas apontam", "estudos mostram", "pesquisas indicam", "segundo análise de especialistas"). Se uma prova abaixo sustenta a frase, troque pelo nome da fonte dela; se não, transforme em afirmação direta sem atribuição.
+2. Atribuição sem nome ("especialistas apontam", "estudos mostram", "pesquisas indicam", "segundo análise de especialistas"). Se uma prova abaixo sustenta a frase, troque por quem fez o estudo ou deu a declaração, ou conte o fato direto; se não, transforme em afirmação direta sem atribuição.
+   Nome de VEÍCULO no texto (jornal, portal, revista ou site que só noticiou: "segundo o Portal X", "a Revista Y publicou", "declarou à Revista Y"): tire, porque a fonte já aparece no rodapé do card. Troque o trecho pela mesma frase sem o veículo e confira a maiúscula e a vírgula. NÃO tire quem faz parte do fato (autor do estudo, empresa, órgão ou pessoa que falou), nem a atribuição de opinião, previsão, estimativa, acusação, investigação ou ponto em disputa.
 3. Número sem prova: todo número precisa existir nas PROVAS, no INSUMO ou nos NÚMEROS JÁ CONFIRMADOS abaixo. Anos e datas não precisam de prova. NUNCA apague nem troque um número ou uma data: se um número não existe em nenhum desses lugares, só alerte. EXCEÇÃO: contagem de títulos ou vitórias que contradiz o INSUMO (ex.: "penta" quando ele diz tetra; "quinta vez" quando foi a quarta) está errada: corrija em TODOS os campos onde aparece. Quem é tetra hoje era tricampeão antes: isso está certo, não alerte.
-Em "alertas" entra só PROBLEMA que o autor precisa resolver. Se o trecho está confirmado, não escreva nada sobre ele.
+Em "alertas" entra só PROBLEMA que o autor precisa resolver. Se o trecho está confirmado, não escreva nada sobre ele. Não alerte que a fonte ou o veículo não está citado no texto: ele aparece no rodapé do card.
 ${proib.length ? `4. Termos proibidos da marca: ${proib.map(t => `"${t}"`).join(', ')}. Troque por uma expressão concreta.\n` : ''}5. Só o caso PRINCIPAL do carrossel (o que está na headline: "${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}") precisa aparecer em pelo menos 2 blocos; se não aparecer, alerte (não corrija). Casos secundários usados como exemplo (outras marcas citadas uma vez) são normais: não alerte sobre eles.
 ALÉM DOS FATOS: compare cada afirmação, principalmente em "entrega" e "conclusao", com as PROVAS, o INSUMO e as palavras do autor. Vilão, causa, intenção, consequência, passado de uma pessoa ("nunca foi campeão", "ex-rival") ou generalização ("todo", "só", "nunca", "sempre") que não está lá: troque só esse trecho pelo fato simples; se não der, alerte. Opinião ou pergunta apresentada como tal não é problema. CENA INVENTADA também conta: horário, lugar, pessoa, quantidade de gente ou situação concreta contada como acontecida (ex.: "o metrô lotado às 7h", "milhões de pessoas") que nem as fontes nem o autor contaram. Tire a cena e deixe só o que foi contado.
 ${r.entrega ? `6. ÚNICA EXCEÇÃO à regra de não reescrever: o campo "conclusao" (última frase). Pergunte: essa frase caberia num post sobre outro assunto? Alguém entende de primeira, ouvindo uma vez só? Se couber em outro post, se for abstrata ou enrolada (metáfora de porta, caminho, combustível, dado), ou se for frase de motivação solta ou "siga para mais", escreva outra em "final.conclusao" (máx. 24 palavras, falando com "você", tirada da entrega, citando algo concreto da vida de quem lê, sem fato novo) e diga o motivo. Se ela já é específica, deixe "final.conclusao" vazio.\n` : ''}
+A troca é texto publicado: nunca fale da pesquisa nela ("as fontes não informam", "segundo o material", "não há dados sobre"). Se só der para consertar assim, tire o trecho ou alerte.
 Preserve as marcações **assim** exatamente como estão (não crie nem apague **). Não mexa no que está certo.
 
 PROVAS: ${provas.map(p => `${p.id}) ${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join(' | ') || 'nenhuma'}
@@ -6838,6 +6854,10 @@ Responda SOMENTE com JSON. "trecho" é cópia EXATA de um pedaço do campo (com 
     const n = atual.split(c.trecho).length - 1;
     const stars = s => (s.match(/\*\*/g) || []).length;
     if (n !== 1 || stars(c.troca) % 2 || stars(c.troca) < stars(c.trecho)) continue;  // trecho único; destaques fechados e nenhum apagado
+    if (_BASTIDOR.test(c.troca) && !_BASTIDOR.test(c.trecho)) {   // "sem que as fontes informem...": conversa de bastidor não vai para o card
+      (ia.alertas = ia.alertas || []).push({ id: c.id, trecho: c.trecho, motivo: c.motivo || 'Não encontrei apoio para este trecho na pesquisa. Confira ou tire.' });
+      continue;
+    }
     if (_words(c.troca) > _words(c.trecho) + 12) continue;                     // revisão pontual, não reescrita
     const numsTroca = new Set(_numsDe(c.troca));
     if (_numsDe(c.trecho).some(n => !numsTroca.has(n))) continue;              // nunca apaga número ou data (ex.: o ano 2010 do caso Gap)
@@ -8310,6 +8330,7 @@ function renderFinal() {
         </div></details>` : ''}
       </div>
     </div>
+    <div id="viz-convite">${(setTimeout(_pintarConviteViz, 0), '')}</div>
     <div style="position:relative">
       <div class="carousel-scroll" id="carousel-scroll">${cardsHtml}</div>
       <button onclick="scrollCarousel(-1)" style="position:absolute;left:-16px;top:50%;transform:translateY(-50%);background:var(--bg);border:1.5px solid var(--border);border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;z-index:10;color:var(--ink)">‹</button>
@@ -8586,10 +8607,31 @@ function _boxRectPx(card) {
 // Número grande, comparação e linha do tempo, no lugar do box. A pessoa escolhe por card: sem visual, parado ou animado.
 // card.viz = { modo, tipo, linhas, fonte, antes }. "linhas" é texto simples, um item por linha: "valor | descrição" (* destaca).
 const VIZ_DUR = 6, VIZ_FPS = 30;
-const VIZ_TIPOS = { numero: 'Número grande', comparacao: 'Comparação', tempo: 'Linha do tempo' };
+const VIZ_TIPOS = { dez: 'De cada 10', cem: 'Quanto falta', calendario: 'Tempo que passou', comparacao: 'Comparação', tempo: 'Linha do tempo', numero: 'Número grande' };
+// O que o número mostra (op) e o desenho (icone). O primeiro é o padrão
+const VIZ_OP = { dez: { tem: 'Quantos são', some: 'Quantos sumiram' }, cem: { falta: 'O que falta', feito: 'O que já foi feito' } };
+const VIZ_ICONE = { dez: { ponto: 'Bolinhas', moeda: 'Moedas', pessoa: 'Pessoas' }, cem: { bloco: 'Blocos', predio: 'Prédio (obra)' } };
+const _vizOp = v => VIZ_OP[v.tipo]?.[v.op] ? v.op : VIZ_OP[v.tipo] ? /^\*?\s*[-−]|cort|reduz|redu[çc]|queda|ca[ií]u|perd|menos|sum/i.test(v.linhas || '') && v.tipo === 'dez' ? 'some' : v.tipo === 'cem' && /conclu|pront|feit|já |pag[ao]|arrecadad/i.test(v.linhas || '') ? 'feito' : Object.keys(VIZ_OP[v.tipo])[0] : '';
+const _vizIcone = v => VIZ_ICONE[v.tipo]?.[v.icone] ? v.icone : Object.keys(VIZ_ICONE[v.tipo] || {})[0] || '';
+// Dinheiro vira moeda mesmo quando a IA pede bolinha
+const _vizIconeIA = (tipo, icone, linhas) => tipo === 'dez' && icone !== 'pessoa' && /or[çc]ament|verba|R\$|dinheiro|receita|faturament|sal[áa]rio|renda|custo|gasto|lucro|investiment/i.test(linhas) ? 'moeda' : icone || '';
+// A manchete da caixa de notícia continua no card e o gráfico entra embaixo dela
+const _vizNaCaixa = card => !!(card.evidence?.visible && card.evidence.manchete && !card.viz?.semManchete);
+const _MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function _vizQuando(txt) {
+  const t = String(txt || '').toLowerCase(), ano = t.match(/\b(19|20)\d{2}\b/); if (!ano) return null;
+  const num = t.match(/\b(0?[1-9]|1[0-2])\/(?:19|20)\d{2}\b/), nome = t.match(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*/);
+  return { ano: +ano[0], mes: num ? +num[1] - 1 : nome ? _MESES.findIndex(m => m.startsWith(nome[1])) : null };
+}
 const VIZ_IA = { kind: 'visual' };
-const VIZ_ALTURA = { numero: 39, comparacao: 44, tempo: 49 };
+const VIZ_ALTURA = { numero: 39, comparacao: 44, tempo: 49, dez: 42, cem: 42, calendario: 43 };
 
+// O calendário ocupa só as linhas de que precisa
+function _vizAltura(v) {
+  if (v.tipo !== 'calendario') return VIZ_ALTURA[v.tipo];
+  const D = _vizDados(v); if (D.erro) return VIZ_ALTURA.calendario;
+  return D.un === 'mes' ? Math.round(21 + Math.ceil((D.a.mes + D.n + 1) / 12) * 4.6) : Math.round(19 + Math.ceil((D.n + 1) / 10) * 5.4);
+}
 // "R$ 3,5 bilhões" → prefixo, número, casas, sufixo e valor de verdade (para a barra ter a proporção certa)
 function _vizNum(txt) {
   const m = String(txt || '').trim().match(/^([^\d]*?)(\d[\d.,]*)\s*(.*)$/);
@@ -8620,6 +8662,15 @@ function _vizDados(v) {
     itens.forEach(i => { const m = i.a.match(/\b(\d{4})\b/); i.previsto = !!m && +m[1] > ano; });
     return { itens };
   }
+  if (tipo === 'calendario') {
+    if (itens.length !== 2 || itens.some(i => !i.n)) return { erro: 'Use duas linhas: quando começou e quando terminou. Ex.: setembro de 2018 | o incêndio' };
+    const [a, b] = itens.map(i => _vizQuando(i.a));
+    if (!a || !b) return { erro: 'As duas datas precisam do ano. Ex.: setembro de 2018' };
+    const meses = a.mes != null && b.mes != null ? (b.ano - a.ano) * 12 + b.mes - a.mes : null, anos = b.ano - a.ano;
+    if (meses != null && meses >= 2 && anos <= 5) return { itens, un: 'mes', a, b, n: meses };
+    if (anos >= 2 && anos <= 59) return { itens, un: 'ano', a, b, n: anos, exato: meses != null && meses % 12 === 0 };
+    return { erro: (meses ?? anos) < 0 ? 'A primeira data precisa ser a mais antiga.' : 'O calendário funciona de 2 meses até 59 anos.' };
+  }
   itens.forEach(i => { i.x = _vizNum(i.a); });
   const ruim = itens.find(i => !i.x);
   if (ruim) return { erro: `"${ruim.a || ruim.n}" não começa com um número.` };
@@ -8630,17 +8681,25 @@ function _vizDados(v) {
     if (!Math.max(...itens.map(i => i.x.valor))) return { erro: 'Pelo menos um valor precisa ser maior que zero.' };
     return { itens };
   }
+  if (tipo === 'dez' || tipo === 'cem') {
+    const x = itens[0].x;
+    if (x.suf[0] !== '%' || x.num <= 0 || x.num >= 100) return { erro: 'Este visual usa uma porcentagem. Ex.: 30% | das pessoas' };
+    if (tipo === 'dez' && x.num % 10) return { erro: `"De cada 10" só mostra número redondo (10%, 20%...). Para ${_vizFmt({ ...x, pre: '' })}, use "Quanto falta".` };
+    return { itens: [itens[0]], aviso: itens.length > 1 ? 'Este visual usa só a primeira linha.' : '' };
+  }
   // Número grande: as partes só viram barra quando somam o total
   const [t, ...partes] = itens, soma = partes.reduce((s, p) => s + p.x.valor, 0);
   const ok = partes.length >= 2 && partes.length <= 3 && t.x.valor > 0 && Math.abs(soma - t.x.valor) <= t.x.valor * 0.02;
   return { itens: [t], partes: ok ? partes : [], aviso: partes.length && !ok ? 'As partes não somam o total, então a barra não aparece.' : '' };
 }
-function _vizOn(card) { return !!(card?.viz && (card.viz.modo === 'parado' || card.viz.modo === 'animado') && card.bg.boxMode && card.bg.type === 'solid' && !_vizDados(card.viz).erro); }
+// O que o card desenha: o que está no painel ou, enquanto faltam dados para o tipo escolhido, o último visual que deu certo
+const _vizAtual = v => v && _vizDados(v).erro && v.ultimo && !_vizDados(v.ultimo).erro ? v.ultimo : v;
+function _vizOn(card) { return !!(card?.viz && (card.viz.modo === 'parado' || card.viz.modo === 'animado') && card.bg.boxMode && card.bg.type === 'solid' && !_vizDados(_vizAtual(card.viz)).erro); }
 
 // Desenho: unidades da prévia (card 320×400), origem no canto do box. Tudo depende só do tempo t; parado = fim da animação
 function _vizDesenhar(c, card, w, h, t) {
-  const v = card.viz, D = _vizDados(v); if (D.erro) return;
-  const b = getBrand(), bg = card.bg.color, tx = _inkFor(bg), ac = _brandColorOn(bg, b.accent, b) || tx;
+  const v = _vizAtual(card.viz), D = _vizDados(v); if (D.erro) return;
+  const caixa = _vizNaCaixa(card), b = getBrand(), bg = caixa ? '#ffffff' : card.bg.color, tx = _inkFor(bg), ac = _brandColorOn(bg, b.accent, b) || tx;
   const rgba = a => { const k = _hexRgb(tx); return `rgba(${k[0]},${k[1]},${k[2]},${a})`; };
   const mut = rgba(0.72), trilho = rgba(0.15);
   const FD = card.title.fontFamily || "'Poppins', sans-serif", FB = card.body.fontFamily || "'Roboto', sans-serif";
@@ -8653,9 +8712,96 @@ function _vizDesenhar(c, card, w, h, t) {
   const quebra = (s, max, tam, peso) => { fonte(tam, peso); const o = []; let l = ''; for (const p of s.split(/\s+/)) { const n = l ? l + ' ' + p : p; if (c.measureText(n).width > max && l) { o.push(l); l = p; } else l = n; } o.push(l); return o; };
   const mg = Math.max(0, _padX(card) - (320 - w) / 2); w -= mg * 2;   // mesma margem do texto do card
   c.save(); c.translate(mg, 0); c.textBaseline = 'alphabetic';
-  const H = h;
+  let H = h;
+  if (caixa) {
+    const e = card.evidence, L = _evidenceLayout(card), pad = 11, X = -mg, WB = w + mg * 2;
+    c.fillStyle = '#ffffff'; roundedRect(c, X, 0, WB, h, 6); c.fill();
+    if (!isColorDark(card.bg.color || '#ffffff')) { c.strokeStyle = 'rgba(20,18,16,0.14)'; c.lineWidth = 1; roundedRect(c, X + 0.5, 0.5, WB - 1, h - 1, 6); c.stroke(); }
+    c.translate(X + pad, 0); w = WB - pad * 2;
+    c.textAlign = 'left'; c.fillStyle = e.color || '#b3261e'; c.font = "700 6px 'Roboto', sans-serif"; c.fillText((e.veiculo || 'Fonte').toUpperCase(), 0, pad + 5);
+    let tam = 12, ls; const cortar = () => { c.font = `${L.weight} ${tam}px ${L.fam}`; const o = []; let l = ''; for (const p of _plainText(e.manchete).split(/\s+/)) { const n = l ? l + ' ' + p : p; if (c.measureText(n).width > w && l) { o.push(l); l = p; } else l = n; } o.push(l); return o; };
+    while ((ls = cortar()).length > 2 && tam > 9.5) tam -= 0.25;
+    c.fillStyle = '#111111'; ls.forEach((l, i) => c.fillText(l, 0, pad + 9 + tam + i * tam * 1.17));
+    const topo = pad + 9 + tam + (ls.length - 1) * tam * 1.17 + 10; c.translate(0, topo); H = h - topo - pad;
+  }
+  // Número grande à esquerda, explicação à direita
+  const rodape = (num, y, alt, frase, legenda, a, an = 1) => {
+    const fs = cabe(num, w * 0.45, Math.min(46, alt), 800, 16), lw = larg(num, fs, 800) + 11, max = w - lw;
+    txt(num, -fs * 0.03, y + alt / 2 + fs * 0.36, fs, 800, ac, 'left', an);
+    let f1 = 11, f2 = 9.2, l1, l2; const mede = () => { l1 = frase ? quebra(frase, max, f1, 700) : []; l2 = legenda ? quebra(legenda, max, f2, 500) : []; return l1.length * f1 * 1.2 + l2.length * f2 * 1.28; };
+    while (mede() > alt + 4 && f2 > 6.5) { f1 -= 0.25; f2 -= 0.25; }
+    let yy = y + (alt - l1.length * f1 * 1.2 - l2.length * f2 * 1.28) / 2;
+    l1.forEach(l => { txt(l, lw, yy + f1 * 0.95, f1, 700, tx, 'left', a); yy += f1 * 1.2; }); l2.forEach(l => { txt(l, lw, yy + f2 * 0.98, f2, 500, mut, 'left', a); yy += f2 * 1.28; });
+  };
+  const tracejado = (cor, lw = 0.9) => { c.setLineDash([2.6, 2.6]); c.lineWidth = lw; c.strokeStyle = cor; c.stroke(); c.setLineDash([]); };
 
-  if (v.tipo === 'numero') {
+  if (v.tipo === 'dez') {
+    const it = D.itens[0], n = Math.round(it.x.num / 10), some = _vizOp(v) === 'some', ic = _vizIcone(v), alt = Math.min(48, H * 0.34);
+    const areaH = H - alt - 12, vy = 7, rr = Math.min((areaH - vy) / 4, w / 11.6), vx = (w - rr * 10) / 4, y0 = (areaH - vy - rr * 4) / 2;
+    const forma = (x, y, cheio, cor) => {
+      c.beginPath();
+      if (ic === 'pessoa') { c.arc(x, y - rr * 0.48, rr * 0.4, 0, 7); c.closePath(); c.moveTo(x - rr * 0.72, y + rr); c.lineTo(x - rr * 0.72, y + rr * 0.62); c.bezierCurveTo(x - rr * 0.72, y + rr * 0.06, x + rr * 0.72, y + rr * 0.06, x + rr * 0.72, y + rr * 0.62); c.lineTo(x + rr * 0.72, y + rr); c.closePath(); }
+      else c.arc(x, y, rr, 0, 7);
+      if (!cheio) { c.fillStyle = rgba(0.06); c.fill(); tracejado(rgba(0.32)); return; }
+      c.fillStyle = cor; c.fill();
+      if (ic === 'moeda') { c.beginPath(); c.arc(x, y, rr * 0.83, 0, 7); c.lineWidth = 0.9; c.strokeStyle = _inkFor(cor); c.globalAlpha *= 0.45; c.stroke(); c.globalAlpha /= 0.45; fonte(rr * 0.62, 800); c.fillStyle = _inkFor(cor); c.textAlign = 'center'; c.fillText('R$ 1', x, y + rr * 0.22); }
+    };
+    let feitos = 0;
+    for (let i = 0; i < 10; i++) {
+      const x = rr + (i % 5) * (rr * 2 + vx), y = y0 + rr + (i / 5 | 0) * (rr * 2 + vy), ent = fase(0.1 + i * 0.05, 0.45);
+      const ordem = some ? 9 - i : i, q = ordem < n ? Math.max(0, Math.min(1, (t - 1.3 - ordem * 0.27) / 0.5)) : 0; if (q > 0.5) feitos++;
+      c.save(); c.translate(x, y); c.scale(Math.max(0.001, ent), Math.max(0.001, ent)); c.translate(-x, -y);
+      forma(x, y, false);
+      const a = some ? 1 - q : sai(q);
+      if (a > 0) { c.save(); c.globalAlpha = a; if (some) { c.translate(x, y + q * rr * 0.6); c.rotate(q * 0.3); c.translate(-x, -y); } else { c.translate(x, y); c.scale(0.5 + 0.5 * a, 0.5 + 0.5 * a); c.translate(-x, -y); } forma(x, y, true, ac); c.restore(); }
+      c.restore();
+    }
+    const sobra = 10 - n, frase = ic === 'moeda' ? (some ? `De cada R$ 10, ${sobra > 1 ? 'sobraram' : 'sobrou'} R$ ${sobra}` : `R$ ${n} de cada R$ 10`) : some ? `De cada 10${ic === 'pessoa' ? ' pessoas' : ''}, ${sobra > 1 ? 'restaram' : 'restou'} ${sobra}` : `${n} de cada 10${ic === 'pessoa' ? ' pessoas' : ''}`;
+    rodape((some ? '−' : '') + feitos * 10 + '%', H - alt, alt, frase, it.n, fase(1.5 + n * 0.27, 0.6));
+  } else if (v.tipo === 'cem') {
+    const it = D.itens[0], feito = _vizOp(v) === 'feito', predio = _vizIcone(v) === 'predio', alt = Math.min(46, H * 0.32), p = feito ? it.x.num : 100 - it.x.num;
+    const g = 1.5, bw = (w - g * 19) / 20, teto = predio ? Math.min(26, H * 0.15) : 0, areaH = H - alt - 12 - teto - 4, bh = Math.min((areaH - g * 4) / 5, bw * (predio ? 1.75 : 1.5));
+    const chao = teto + areaH - Math.max(0, (areaH - bh * 5 - g * 4) / 2), x01 = Math.max(0, Math.min(1, (t - 0.5) / 3.4)), n = (x01 < 0.5 ? 2 * x01 * x01 : 1 - Math.pow(-2 * x01 + 2, 2) / 2) * p, fim = fase(3.9, 0.6);
+    if (predio) { const ty = chao - bh * 5 - g * 4 - 3; c.beginPath(); c.moveTo(w / 2 - w * 0.23, ty); c.lineTo(w / 2, ty - teto + 3); c.lineTo(w / 2 + w * 0.23, ty); c.closePath(); tracejado(rgba(0.34)); c.fillStyle = tx; c.fillRect(-4, chao + 1, w + 8, 3); }
+    for (let i = 0; i < 100; i++) {
+      const x = (i % 20) * (bw + g), y = chao - ((i / 20 | 0) + 1) * (bh + g) + g, parte = Math.min(1, p - i), q = parte > 0 ? sai((n - i) / Math.min(1.4, p - i)) : 0;
+      c.beginPath(); roundedRect(c, x + 0.4, y + 0.4, bw - 0.8, bh - 0.8, 1.4);
+      const k = _hexRgb(ac); tracejado(parte < 1 && !feito && fim > 0.3 ? ac : rgba(0.3), 0.75);
+      if (parte < 1 && !feito && fim > 0) { c.fillStyle = `rgba(${k[0]},${k[1]},${k[2]},${0.13 * fim})`; c.fill(); }
+      if (q > 0) {
+        c.globalAlpha = q; const yy = y - (1 - q) * 10; c.fillStyle = feito ? ac : tx; roundedRect(c, x, yy, bw * parte, bh, 1.4); c.fill();
+        if (predio && parte === 1) { c.fillStyle = bg; c.globalAlpha = q * 0.85; c.beginPath(); const jw = bw * 0.4, jx = x + (bw - jw) / 2, jy = yy + bh * 0.28, jh = bh * 0.46; c.moveTo(jx, jy + jh); c.lineTo(jx, jy + jw / 2); c.arc(jx + jw / 2, jy + jw / 2, jw / 2, Math.PI, 0); c.lineTo(jx + jw, jy + jh); c.fill(); }
+        c.globalAlpha = 1;
+      }
+    }
+    rodape(_vizFmt({ ...it.x, pre: '' }, feito ? p ? n / p : 1 : Math.max(0.001, fase(3.4, 1))), H - alt, alt, it.n, 'Cada bloco é 1% do total', fim, feito ? 1 : fase(3.4, 0.25));
+  } else if (v.tipo === 'calendario') {
+    const mes = D.un === 'mes', cols = mes ? 12 : 10, ini = mes ? D.a.mes : 0, ult = ini + D.n, lins = Math.floor(ult / cols) + 1, rot = mes ? 27 : 0, justo = H < 150, alt = justo ? 44 : Math.min(64, H * 0.5), cab = mes ? 9 : 0;
+    const g = 2, cw = (w - rot + g) / cols - g, lh = Math.min((H - alt - 7 - cab) / lins - g, mes ? 17 : 24), y0 = cab + Math.max(0, (H - alt - 7 - cab - lins * (lh + g)) / 2), e = Math.max(0, Math.min(1, (t - 0.7) / 3.8)), p = (e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2) * D.n, futuro = D.itens[1] && new Date(D.b.ano, D.b.mes ?? 11, 28) > new Date();
+    if (mes) 'JFMAMJJASOND'.split('').forEach((m, i) => txt(m, rot + i * (cw + g) + cw / 2, y0 - 4, 5.8, 600, mut, 'center'));
+    for (let l = 0; l < lins; l++) {
+      if (mes) txt(String(D.a.ano + l), 0, y0 + l * (lh + g) + lh / 2 + Math.min(9.5, lh * 0.95) * 0.36, Math.min(9.5, lh * 0.95), 800, tx);
+      for (let m = 0; m < cols; m++) {
+        const k = l * cols + m, x = rot + m * (cw + g), y = y0 + l * (lh + g), dentro = k >= ini && k <= ult;
+        barra(x, y, cw, lh, 2.2, rgba(dentro ? 0.11 : 0.045)); if (!dentro) continue;
+        const a = sai((p - (k - ini) + 0.6) / 1.1); if (a <= 0) continue;
+        c.globalAlpha = a; barra(x, y, cw, lh, 2.2, k === ini ? tx : ac); c.globalAlpha = 1;
+        if (k === ult) { c.globalAlpha = a; c.lineWidth = 1.6; c.strokeStyle = tx; roundedRect(c, x + 0.8, y + 0.8, cw - 1.6, lh - 1.6, 1.8); c.stroke(); c.globalAlpha = 1; }
+        if (!mes) txt(String(D.a.ano + k), x + cw / 2, y + lh / 2 + 2.3, Math.min(6.4, cw * 0.36), 700, _inkFor(k === ini ? tx : ac), 'center', a);
+      }
+    }
+    const q = Math.floor(p + 0.001), an = mes ? q / 12 | 0 : q, me = mes ? q % 12 : 0;
+    const dura = [an ? an + (an > 1 ? ' anos' : ' ano') : '', me ? me + (me > 1 ? ' meses' : ' mês') : ''].filter(Boolean).join(' e ') || (mes ? '0 meses' : '0 anos'), cheio = mes || D.exato ? '' : 'cerca de ';
+    const yb = H - alt, fs = cabe(cheio + '59 anos e 11 meses', w, justo ? 21 : 27, 800, 12); txt(cheio + dura, 0, yb + fs * 0.82, fs, 800, ac);
+    const met = (w - 10) / 2;
+    D.itens.forEach((it, i) => {
+      const x = i * (met + 10), a = i ? fase(4.3, 0.6) : fase(0.5, 0.5), y = yb + fs * 0.82 + (justo ? 13 : 15);
+      c.globalAlpha = a; barra(x, y - 6.2, 7, 7, 1.6, i ? ac : tx); if (i) { c.lineWidth = 1.2; c.strokeStyle = tx; roundedRect(c, x + 0.6, y - 5.6, 5.8, 5.8, 1.2); c.stroke(); } c.globalAlpha = 1;
+      txt(it.a + (i && futuro ? ' (previsto)' : ''), x + 11, y, cabe(it.a + (i && futuro ? ' (previsto)' : ''), met - 11, 9, 700, 6), 700, tx, 'left', a);
+      let f = 8.6, ls = quebra(it.n, met - 11, f, 500); while (ls.length > (justo ? 1 : 2) && f > 6.5) { f -= 0.25; ls = quebra(it.n, met - 11, f, 500); }
+      ls.forEach((l, k) => txt(l, x + 11, y + 10.5 + k * f * 1.2, f, 500, mut, 'left', a));
+    });
+  } else if (v.tipo === 'numero') {
     const it = D.itens[0], temBarra = D.partes.length || it.x.suf[0] === '%' && it.x.num <= 100;
     const fixo = (it.n ? 20 : 0) + (D.partes.length ? 48 : temBarra ? 22 : 0);
     const todo = _vizFmt(it.x), fs = cabe(todo, w, Math.min(72, (H - fixo) / 1), 800, 18), desce = /,|[gjpqyçÇ$]/.test(todo) ? fs * 0.14 : 0;   // a vírgula não encosta na legenda
@@ -8677,9 +8823,10 @@ function _vizDesenhar(c, card, w, h, t) {
   } else if (v.tipo === 'comparacao') {
     const n = D.itens.length, passo = H / n, mx = Math.max(...D.itens.map(i => i.x.valor)), algum = D.itens.some(i => i.forte);
     const fsN = Math.min(30, passo * 0.4), bh = Math.min(30, passo * (n > 3 ? 0.2 : 0.34)), vb = n > 3 ? 5 : 8, vao = Math.min(1.25, 2.6 / n);
+    const fs = Math.min(...D.itens.map(it => cabe(_vizFmt(it.x), Math.max(w * 0.34, Math.min(w * 0.62, w - 7 - larg(it.n, 9.5, 600))), fsN, 800, 9)));
     D.itens.forEach((it, i) => {
       const ini = 0.35 + i * vao, p = fase(ini, 1.2), a = fase(ini, 0.4), forte = algum ? it.forte : it.x.valor === mx, cor = forte ? ac : tx;
-      const s = _vizFmt(it.x), fs = cabe(s, w * 0.62, fsN, 800, 9), sw = larg(s, fs, 800), y0 = i * passo + Math.max(0, (passo - fsN * 0.8 - bh - vb) / 2), yb = y0 + fsN * 0.8;
+      const s = _vizFmt(it.x), sw = larg(s, fs, 800), y0 = i * passo + Math.max(0, (passo - fsN * 0.8 - bh - vb) / 2), yb = y0 + fsN * 0.8;
       txt(_vizFmt(it.x, p), 0, yb, fs, 800, cor, 'left', a);
       txt(it.n, sw + 7, yb, cabe(it.n, w - sw - 7, 10.5, 600, 6.5), 600, mut, 'left', a);
       barra(0, yb + vb, w, bh, 3, trilho); barra(0, yb + vb, Math.max(it.x.valor ? 1.2 : 0, w * it.x.valor / mx) * p, bh, 3, cor);
@@ -8688,13 +8835,14 @@ function _vizDesenhar(c, card, w, h, t) {
     const P = D.itens, n = P.length, passo = H / n, topo = passo / 2, fsA = Math.min(15, passo * 0.5);
     const aw = Math.min(w * 0.36, Math.max(...P.map(p => larg(p.a, fsA, 800)))), x = aw + 15, r = Math.min(4.8, passo * 0.17);
     const pr = Math.max(0, Math.min(1, (t - 0.35) / 2.9)) * (n - 0.5), prev = P.findIndex(p => p.previsto), fim = prev < 0 ? n - 1 : Math.max(0, prev - 1);
+    const fsD = Math.min(...P.map(p => cabe(p.a, aw, fsA, 800, 7)));   // todas as datas do mesmo tamanho
     const linha = (ate, cor) => { c.lineWidth = 1.8; c.strokeStyle = cor; c.beginPath(); c.moveTo(x, topo); c.lineTo(x, topo + passo * ate); c.stroke(); };
     linha(n - 1, trilho); linha(Math.min(pr, fim), ac);
     P.forEach((q, i) => {
       const a = sai((pr - i + 0.02) / 0.45), y = topo + passo * i, bola = (raio, cheio, traco) => { c.beginPath(); c.arc(x, y, raio, 0, 7); c.fillStyle = cheio; c.fill(); if (traco) { c.lineWidth = 1.8; c.strokeStyle = traco; c.stroke(); } };
       bola(r, bg); bola(r, bg, trilho);
       if (a > 0) { c.globalAlpha = a; bola(r * (0.6 + 0.4 * a), q.previsto ? bg : ac, q.previsto ? ac : null); c.globalAlpha = 1; }
-      const vis = 0.28 + 0.72 * a; txt(q.a, aw, y + fsA * 0.35, cabe(q.a, aw, fsA, 800, 7), 800, q.forte ? ac : tx, 'right', vis);
+      const vis = 0.28 + 0.72 * a; txt(q.a, aw, y + fsD * 0.35, fsD, 800, q.forte ? ac : tx, 'right', vis);
       const max = w - x - 13, peso = q.forte ? 700 : 500; let fs = Math.min(10.2, passo * 0.4), ls = quebra(q.n, max, fs, peso);
       while (fs > 6.5 && (ls.length > 2 || ls.length * fs * 1.2 > passo || ls.some(l => larg(l, fs, peso) > max))) { fs -= 0.25; ls = quebra(q.n, max, fs, peso); }
       ls.forEach((l, k) => txt(l, x + 13, y + fs * 0.35 + (k - (ls.length - 1) / 2) * fs * 1.22, fs, peso, q.forte ? tx : mut, 'left', vis));
@@ -8708,7 +8856,7 @@ let _vizFila = 0; const _vizTocando = {};
 function _vizHtml(card, idx) {
   const r = _boxRectPx(card);
   clearTimeout(_vizFila); _vizFila = setTimeout(_vizPintarTudo, 0);
-  return `<canvas data-viz="${idx}" width="${Math.round(r.w * 3)}" height="${Math.round(r.h * 3)}" role="img" aria-label="${_escHtml((VIZ_TIPOS[card.viz.tipo] + ': ' + card.viz.linhas.replace(/\n/g, '; '))).replace(/"/g, '&quot;')}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;z-index:2;pointer-events:none;"></canvas>`;
+  return `<canvas data-viz="${idx}" width="${Math.round(r.w * 3)}" height="${Math.round(r.h * 3)}" role="img" aria-label="${_escHtml((VIZ_TIPOS[_vizAtual(card.viz).tipo] + ': ' + _vizAtual(card.viz).linhas.replace(/\n/g, '; '))).replace(/"/g, '&quot;')}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;z-index:2;pointer-events:none;"></canvas>`;
 }
 function _vizPintar(idx, t = VIZ_DUR) {
   const cv = document.querySelector(`#carousel-scroll canvas[data-viz="${idx}"]`) || document.querySelector(`canvas[data-viz="${idx}"]`), card = S.cards[idx];
@@ -8734,6 +8882,7 @@ function tocarViz(idx) {
 // Liga/desliga o visual no card. "Sem visual" devolve o card como estava.
 function _vizTirar(card) {
   const a = card.viz?.antes;
+  if (card.viz?.fonteAuto && card.fonte?.text === card.viz.fonteAuto) card.fonte.text = _fonteDasProvas(card.provas) || card.fonte.text;
   if (a) {
     Object.assign(card.bg, a.bg); Object.assign(card.title, a.title); Object.assign(card.body, a.body);
     card.textAnchor = a.textAnchor; card.overlay.visible = a.overlay; card.drag = a.drag;
@@ -8748,15 +8897,33 @@ function _vizAplicar(card, modo) {
     card.viz.antes = JSON.parse(JSON.stringify({ bg: pega(g, ['type', 'boxMode', 'boxTextLayout', 'boxY', 'boxH', 'boxW', 'boxManual', 'color']),
       title: pega(card.title, ['size', 'color', 'offsetY']), body: pega(card.body, ['size', 'color', 'offsetY']), textAnchor: card.textAnchor || 'center', overlay: !!card.overlay?.visible, drag: card.drag || null, prova: !!card.evidence?.visible }));
   }
-  card.viz.modo = modo;
+  card.viz.modo = modo; _vizLembrar(card.viz);
+  // O rodapé cita de onde vieram os dados do visual. Fonte escrita à mão não muda
+  const daPesquisa = _fonteDasProvas(card.provas), auto = [daPesquisa, card.viz.fonteAuto].filter(Boolean);
   if (!card.fonte && card.viz.fonte) card.fonte = { visible: true, text: card.viz.fonte };
+  else if (card.fonte && auto.includes(card.fonte.text)) card.fonte.text = _fonteDasProvas([...new Set([...(card.provas || []), card.viz.provaId, ...(card.viz.provaIds || [])].filter(Boolean))]) || card.fonte.text;
+  card.viz.fonteAuto = card.fonte?.text || '';
   const g = card.bg;
   if (!/^#[0-9a-f]{6}$/i.test(g.color || '')) g.color = getBrand().light || '#f5f2eb';
-  const bH = card.viz.altura || VIZ_ALTURA[card.viz.tipo];
-  Object.assign(g, { type: 'solid', boxMode: true, boxTextLayout: 'middle', boxW: 88, boxH: bH, boxY: Math.max(20, Math.round(50 - bH / 2)), boxManual: null });
-  card.overlay.visible = false; card.drag = null;
-  card.title.size = Math.min(card.title.size, 21); card.body.size = Math.min(card.body.size, 12.5);
-  _ensureContrast(card); fitCardText(card); _layoutBoxText(card);
+  // Divide a altura do card: título em cima, gráfico no meio, texto embaixo. O texto só diminui se o gráfico ficaria pequeno demais
+  const arma = () => {
+    const naCaixa = _vizNaCaixa(card), ideal = card.viz.altura || _vizAltura(card.viz) + (naCaixa ? 12 : 0), T0 = Math.max(18, Math.min(card.viz.antes.title.size || card.title.size, 21)), B0 = Math.max(12, Math.min(card.viz.antes.body.size || card.body.size, 12.5));
+    Object.assign(g, { type: 'solid', boxMode: true, boxTextLayout: 'middle', boxW: 88, boxH: ideal, boxY: 20, boxManual: null });
+    card.overlay.visible = false; card.drag = null;
+    const { top, bottom } = _textBand(card), t0 = Math.max(top, SAFE_MARGIN), livre = 400 - Math.max(bottom, SAFE_MARGIN) - t0 - 26;
+    const sobra = () => livre - _titleH(card) - _bodyH(card);
+    let ok = false;
+    for (const [tit, corpo, parte] of [[T0, B0, 0.94], [T0, 12, 0.9], [19, 11.5, 0.88], [18, 11, 0.84], [17, 10.5, 0.8], [16, 10, 0.72]]) {
+      card.title.size = Math.min(T0, tit); card.body.size = Math.min(B0, corpo);
+      if (sobra() >= ideal * 4 * parte) { ok = true; break; }
+    }
+    if (!ok && naCaixa) return false;
+    const alt = Math.max(96, Math.min(ideal * 4, sobra()));
+    g.boxH = Math.floor(alt / 4 * 10) / 10; g.boxY = Math.ceil((t0 + _titleH(card) + 13 + Math.max(0, sobra() - alt) / 2) / 4 * 10) / 10;
+    _ensureContrast(card); fitCardText(card); _layoutBoxText(card);
+    return card.bg.boxMode;
+  };
+  if (!arma() && _vizNaCaixa(card)) { card.viz.semManchete = true; arma(); }   // não coube com a manchete: fica só o gráfico
   if (!card.bg.boxMode) { _vizTirar(card); return false; }   // texto grande demais: não sobrou espaço
   return true;
 }
@@ -8766,6 +8933,9 @@ function setCardViz(idx, modo) {
   if (modo === 'sem') { _vizTirar(card); window._vizMsg = null; }
   else {
     if (card.bg.type === 'video') { window._vizMsg = { idx, t: 'Este card já tem um vídeo. Tire o vídeo para usar o visual.' }; renderCardSidebar(); return; }
+    const falta = card.viz?.ultimo && _vizDados(card.viz).erro;   // o tipo escolhido ainda está sem dados: vale o último que deu certo
+    if (falta && card.viz.antes) { card.viz.modo = modo; refreshCard(idx); renderCardSidebar(); if (modo === 'animado') tocarViz(idx); return; }
+    if (falta) Object.assign(card.viz, card.viz.ultimo);
     if (!card.viz?.linhas) card.viz = card.vizSug ? { ...card.vizSug, modo: 'sem', antes: null } : { tipo: card.viz?.tipo || 'numero', linhas: '', fonte: '', modo: 'sem', antes: null };
     const erro = _vizDados(card.viz).erro, ligou = !erro && _vizAplicar(card, modo);
     window._vizMsg = erro ? { idx, t: erro } : ligou ? null : { idx, t: 'O texto deste card é longo e não deixou espaço para o visual. Encurte o texto e tente de novo.' };
@@ -8778,13 +8948,131 @@ let _vizEdT = null;
 function setVizCampo(idx, campo, valor) {
   const card = S.cards[idx]; if (!card) return;
   if (!card.viz) card.viz = { tipo: 'numero', linhas: '', fonte: '', modo: 'sem', antes: null };
+  if (campo === 'tipo') { trocarTipoViz(idx, valor); return; }
   card.viz[campo] = valor;
   if (campo === 'linhas') card.viz.editado = true;
-  if (campo === 'tipo') { delete card.viz.altura; }
+  if (campo === 'op' || campo === 'icone' || campo === 'semManchete') { if (!_vizDados(card.viz).erro) _vizMostrar(card, idx); else renderCardSidebar(); return; }
   const d = _vizDados(card.viz), on = card.viz.modo !== 'sem';
-  if (on && !d.erro && (campo === 'tipo' || campo === 'altura')) _vizAplicar(card, card.viz.modo);
+  if (!d.erro) _vizLembrar(card.viz);
+  if (on && !d.erro && campo === 'altura') _vizAplicar(card, card.viz.modo);
   const av = document.getElementById('viz-aviso'); if (av) av.textContent = d.erro || d.aviso || '';
-  clearTimeout(_vizEdT); _vizEdT = setTimeout(() => { refreshCard(idx); if (campo === 'tipo') renderCardSidebar(); }, campo === 'tipo' ? 0 : 250);
+  clearTimeout(_vizEdT); _vizEdT = setTimeout(() => refreshCard(idx), 250);
+}
+const _vizPega = v => ({ tipo: v.tipo, linhas: v.linhas, fonte: v.fonte || '', provaId: v.provaId || '', provaIds: v.provaIds || null, op: v.op || '', icone: v.icone || '', editado: !!v.editado });
+function _vizLembrar(v) { if (!_vizDados(v).erro) v.ultimo = _vizPega(v); }
+// Cada tipo guarda os seus dados. Se o tipo novo ainda não tem, a IA procura nas provas; até lá o card fica como está
+function trocarTipoViz(idx, tipo) {
+  const card = S.cards[idx], v = card?.viz; if (!v || !VIZ_TIPOS[tipo] || v.tipo === tipo) return;
+  clearTimeout(_vizEdT); _vizLembrar(v); window._vizMsg = null;
+  v.porTipo = { ...(v.porTipo || {}), [v.tipo]: _vizPega(v) };
+  const sug = card.vizSug?.tipo === tipo ? card.vizSug : null, antigas = String(v.linhas || '').split('\n').filter(l => l.trim());
+  const g = v.porTipo[tipo]?.linhas ? v.porTipo[tipo] : sug || (v.tipo === 'comparacao' && tipo === 'numero' && antigas.length
+    ? { linhas: antigas.find(l => l.trim()[0] === '*') || antigas[0], fonte: v.fonte, provaId: v.provaId, editado: v.editado }
+    : ['numero', 'dez', 'cem'].includes(v.tipo) && ['numero', 'dez', 'cem'].includes(tipo) && !_vizDados({ tipo, linhas: antigas[0] }).erro ? { linhas: antigas[0], fonte: v.fonte, provaId: v.provaId, editado: v.editado } : null);
+  Object.assign(v, { tipo, linhas: g?.linhas || '', fonte: g?.fonte || '', provaId: g?.provaId || '', provaIds: g?.provaIds || null, op: g?.op || '', icone: g?.icone || '', editado: !!g?.editado });
+  delete v.altura;
+  if (_vizDados(v).erro) { if (!v.linhas) preencherViz(idx); else renderCardSidebar(); return; }
+  _vizMostrar(card, idx);
+}
+function _vizMostrar(card, idx) {
+  const v = card.viz; _vizLembrar(v);
+  if (v.modo !== 'sem' && !_vizAplicar(card, v.modo)) window._vizMsg = { idx, t: 'O texto deste card é longo e não deixou espaço para este visual. Encurte o texto e tente de novo.' };
+  cancelAnimationFrame(_vizTocando[idx]); delete _vizTocando[idx];
+  refreshCard(idx); renderCardSidebar(); autoSave();
+  if (_vizModo(card) === 'animado') tocarViz(idx);
+}
+const VIZ_PEDIDO = {
+  dez: '"dez": uma porcentagem redonda (10%, 20%... 90%) mostrada como 10 figuras. Uma linha: "90% | o que é". "op": "some" quando o número mede corte, queda ou perda; "tem" quando mede quantos são. "icone": "moeda" se é dinheiro, "pessoa" se são pessoas, "ponto" para o resto.',
+  cem: '"cem": quanto falta ou quanto já foi feito de um total, em 100 blocos. Uma linha: "31% | ainda por arrecadar". "op": "falta" quando a porcentagem é o que FALTA; "feito" quando é o que JÁ foi feito. "icone": "predio" só para obra ou construção, "bloco" para o resto.',
+  calendario: '"calendario": o tempo que passou entre DUAS datas da mesma história, mostrado em um calendário. Exatamente duas linhas, da mais antiga para a mais nova: "setembro de 2018 | o incêndio". Use mês e ano sempre que o material trouxer. O intervalo precisa ser a notícia do card.',
+  numero: '"numero": UM número forte. Uma linha: "valor | o que é".',
+  comparacao: '"comparacao": de 2 a 5 valores que contam A MESMA COISA, na mesma medida, lado a lado (antes e depois, A contra B, parte e total). Uma linha por valor: "valor | o que é". Comece com * a linha principal. Ano não é quantidade.',
+  tempo: '"tempo": de 3 a 6 momentos, TODOS com data, do mais antigo ao mais novo. Uma linha por momento: "data | o que aconteceu". Comece com * o momento principal.',
+};
+async function preencherViz(idx) {
+  const card = S.cards[idx], v = card?.viz; if (!v || v.buscando) return;
+  const tipo = v.tipo, provas = _provasList().filter(p => p.uso !== 'fora' && (p.dado || p.manchete_pt));
+  const fontes = provas.map(p => `${p.id}) ${p.manchete_pt || ''} | ${p.dado || ''} (${p.fonte_veiculo || ''}${p.fonte_data ? ', ' + p.fonte_data : ''})`).join('\n');
+  const texto = _plainText(card.title.text) + ' — ' + _plainText(card.body.text);
+  const nada = () => `Não achei dados suficientes para ${tipo === 'tempo' ? 'uma linha do tempo (de 3 a 6 datas)' : tipo === 'calendario' ? 'um calendário (duas datas da mesma história)' : tipo === 'dez' ? 'este visual (uma porcentagem redonda, como 30%)' : tipo === 'cem' ? 'este visual (uma porcentagem do que falta ou do que já foi feito)' : tipo === 'comparacao' ? 'uma comparação (2 valores ou mais, na mesma medida e da mesma fonte)' : 'um número grande'} neste card. Você pode preencher à mão${v.ultimo ? '; até lá o card fica com o visual anterior' : ''}.`;
+  if (!/\d/.test(fontes + texto)) { window._vizMsg = { idx, t: nada() }; renderCardSidebar(); return; }
+  v.buscando = true; renderCardSidebar();
+  let achou = false, falhou = false;
+  try {
+    const bruto = await callClaude(`Você é editor de dados de um perfil no Instagram. A pessoa quer este tipo de visual em um card do carrossel. Preencha os dados.
+
+CARD: ${texto}
+
+PROVAS DA PESQUISA:
+${fontes || '(nenhuma)'}
+
+TIPO PEDIDO:
+${VIZ_PEDIDO[tipo]}
+
+REGRAS:
+- O visual precisa ajudar a entender o assunto DESTE card e NUNCA contradizer o texto dele: se o card diz um valor, use o valor do card, não outro de data diferente. Pelo menos um valor do visual aparece no texto do card (na linha do tempo, basta ser a mesma história). Pode juntar dados de provas diferentes quando falam do mesmo assunto.
+- Nunca compare um total com o que falta de outra época.
+- Use SÓ números e datas escritos acima, copiados do mesmo jeito. Não calcule, não arredonde, não complete com o que você sabe.
+- Descrição curta, até 7 palavras, dizendo exatamente o que aquele número mede ou o que aconteceu naquela data. O que é previsão aparece como previsão.
+- Se os dados acima não bastam para este tipo, devolva "linhas": []. É melhor não ter visual do que forçar.
+
+Responda SOMENTE com um JSON: {"analise":"até 50 palavras","medida":"o que todos os valores contam","linhas":["..."],"op":"","icone":"","provas":["A"]}`, 900, 1, 45000, VIZ_IA);
+    const q = extractJSON(bruto.slice(Math.max(bruto.lastIndexOf('{"analise"'), 0)));
+    const base = new Set(_vizTokens(fontes + ' ' + texto));
+    // linha com número que não está no material (a IA às vezes faz a conta) sai, o resto fica
+    let linhas = (Array.isArray(q?.linhas) ? q.linhas : []).map(l => String(l).replace(/\n/g, ' ').trim()).filter(l => l && _vizTokens(l).every(n => base.has(n))).join('\n');
+    if (linhas && v.tipo === tipo && _vizValido(tipo, linhas, q.medida, base, texto, provas)) linhas = await _vizConferir(tipo, linhas, texto, fontes, q.op);
+    if (v.tipo === tipo && !v.linhas && linhas && _vizValido(tipo, linhas, q.medida, base, texto, provas)) {
+      const ids = _vizProvas(Array.isArray(q.provas) ? q.provas : [], linhas, provas);
+      Object.assign(v, { linhas, provaId: ids[0] || '', provaIds: ids, fonte: _fonteDasProvas(ids) || '', op: q.op || '', icone: _vizIconeIA(tipo, q.icone, linhas), editado: false }); achou = true;
+    }
+  } catch (e) { falhou = true; console.warn('Dados do visual:', e.message); }
+  finally { delete v.buscando; }
+  const i = S.cards.indexOf(card); if (i < 0 || S.step !== 4 || card.viz !== v) return;   // trocou de carrossel
+  if (v.tipo !== tipo) { if (!v.linhas) preencherViz(i); else renderCardSidebar(); return; }   // trocou de tipo enquanto a IA pensava
+  if (achou) { _vizMostrar(card, i); return; }
+  if (!v.linhas) window._vizMsg = { idx: i, t: falhou ? 'Não consegui buscar os dados agora. Tente de novo em instantes ou preencha à mão.' : nada() };
+  renderCardSidebar();
+}
+// Segunda leitura: o número existe, mas a legenda diz o que ele mede? Linha com legenda errada sai. Sem conferência, não entra nada
+async function _vizConferir(tipo, linhas, texto, fontes, op) {
+  const ls = linhas.split('\n'), o = _vizOp({ tipo, linhas, op }), leitura = { some: ' [o desenho diz: esta parte SUMIU, foi cortada ou perdida]', tem: ' [o desenho diz: esta é a parte que É assim]', falta: ' [o desenho diz: esta é a parte que ainda FALTA]', feito: ' [o desenho diz: esta é a parte que JÁ foi feita]' }[o] || '';
+  const r = extractJSON(await callClaude(`Você é checador de fatos. Confira cada linha de um gráfico SOMENTE com o material abaixo.
+
+MATERIAL
+Card: ${texto}
+Provas:
+${fontes || '(nenhuma)'}
+
+LINHAS (valor ou data | legenda):
+${ls.map((l, i) => `${i + 1}) ${l.replace(/^\*\s*/, '')}${leitura}`).join('\n')}
+
+Para cada linha, copie o trecho do material onde está o valor ou a data e diga se a legenda descreve EXATAMENTE o que o trecho diz. Marque ok=false se a legenda troca o sentido (ex.: o material fala em orçamento TOTAL e a legenda diz "já captado" ou "gasto"), acrescenta algo que o material não diz, ou trata previsão como fato consumado.${leitura ? ' Marque ok=false também se o que o desenho diz (entre colchetes) não é o sentido do número no material.' : ''}${tipo === 'calendario' ? ' As duas linhas precisam ser começo e fim da MESMA espera ou do mesmo processo; se não forem, marque ok=false nas duas.' : ''}${tipo === 'comparacao' ? ' "comparavel" é true quando os valores usam a mesma medida e falam do mesmo assunto: antes e depois, A contra B, ou um total e uma parte dele (ex.: custo total da obra e quanto faltava captar para ela). É false só quando medem assuntos sem relação, ou quando o mesmo total aparece com valores de épocas diferentes sem a legenda dizer a época.' : ''}
+
+Responda SOMENTE com um JSON: {"linhas":[{"n":1,"trecho":"...","ok":true}],"comparavel":true}`, 900, 1, 45000, VIZ_IA));
+  if (!Array.isArray(r?.linhas) || (tipo === 'comparacao' && r.comparavel === false)) return '';
+  const boas = new Map(r.linhas.filter(x => x?.ok === true).map(x => [+x.n, String(x.trecho || '')]));
+  const prev = /\b(deve(m|r[áa]|r[ãa]o|ria)?|previs\w*|projeç\w*|planej\w*|promet\w*)\b|adiad[ao] para/i;
+  const ficou = ls.map((l, i) => {
+    if (!boas.has(i + 1)) return '';
+    const [a, ...d] = l.split('|'), leg = d.join('|').trim();
+    return ['tempo', 'calendario'].includes(tipo) && prev.test(boas.get(i + 1)) && !prev.test(leg) && !/previst/i.test(leg) ? `${a.trim()} | previsão: ${leg}` : l;   // o material fala em previsão: a legenda também
+  }).filter(Boolean).join('\n');
+  return _vizDados({ tipo, linhas: ficou }).erro ? '' : ficou;
+}
+// Só cita como fonte a prova que traz algum dos números ou datas do visual
+const _vizProvas = (ids, linhas, provas) => { const nums = _vizTokens(linhas); return [...new Set(ids)].filter(id => { const p = provas.find(x => x.id === id), k = p && new Set(_vizTokens(`${p.manchete_pt || ''} ${p.dado || ''}`)); return !!k && nums.some(n => k.has(n)); }); };
+// A mesma conferência vale para a sugestão e para a troca de tipo: só entra dado que existe no material
+function _vizValido(tipo, linhas, medida, base, texto, provas) {
+  const nums = _vizTokens(linhas).filter(n => !/^(19|20)\d\d$/.test(n)), tem = t => { const k = new Set(_vizTokens(t)); return n => k.has(n); };
+  // número e comparação: conversam com o texto do card, e valores comparados vêm todos do mesmo lugar (não mistura épocas)
+  if (tipo !== 'tempo' && tipo !== 'calendario' && !nums.some(tem(texto))) return false;
+  if (tipo === 'calendario' && linhas.split('\n').some(l => { const q = _vizQuando(l.split('|')[0]); return q?.mes != null && !new RegExp(_MESES[q.mes] + '|\\b' + _MESES[q.mes].slice(0, 3) + '\\b|\\b0?' + (q.mes + 1) + '\\/', 'i').test(texto + provas.map(p => ` ${p.manchete_pt || ''} ${p.dado || ''} ${p.fonte_data || ''}`).join(' ')); })) return false;
+  if (tipo === 'comparacao' && ![texto, ...provas.map(p => `${p.manchete_pt || ''} ${p.dado || ''}`)].some(t => nums.every(tem(t)))) return false;
+  const datas = linhas.split('\n').map(l => l.replace(/^\*\s*/, '').split('|')[0].trim());
+  if (tipo === 'comparacao' && (!medida || datas.some(d => /^(19|20)\d\d$/.test(d)))) return false;   // ano não é quantidade
+  if (tipo === 'tempo' && datas.some(d => !/\d|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/i.test(d))) return false;
+  return !_vizDados({ tipo, linhas }).erro && !_vizTokens(linhas).some(n => !base.has(n));
 }
 
 // ── FOTOS E VÍDEOS DAS FONTES ──
@@ -8967,7 +9255,7 @@ const _RE_MATERIAL = /^\s*((seu|meu|o)\s+)?(material|matéria|texto|conteúdo|in
 const _SEM_INFO = /n[ãa]o\s+(informad|dispon|identificad|consta)|sem data|desconhecid|^\s*(s\/d|n\/[ad]|-+)\s*$/i;
 const _nomeFonte = pv => [pv?.fonte_veiculo, pv?.origem].map(n => (n || '').trim()).find(n => n && !_RE_MATERIAL.test(n) && !_SEM_INFO.test(n)) || '';
 function _fonteTexto(card) {
-  const t = ((card?.fonte ? (card.fonte.visible ? card.fonte.text : '') : (_vizOn(card) ? card.viz.fonte : '')) || '').trim();
+  const t = ((card?.fonte ? (card.fonte.visible ? card.fonte.text : '') : (_vizOn(card) ? _vizAtual(card.viz).fonte : '')) || '').trim();
   return _RE_MATERIAL.test(t) ? '' : t;
 }
 function _rodapeTexto(card) {
@@ -9053,7 +9341,7 @@ function _fontePainel(card, idx, toggle) {
 // Linha "Fontes: ..." no fim da descrição: entra sozinha e a pessoa pode tirar
 function _linhaFontes() {
   const todas = _provasList().filter(p => p.uso !== 'fora');
-  const ids = new Set((S.cards || []).flatMap(c => [...(c.provas || []), _evidenceOn(c) ? c.evidence.provaId : '', _vizOn(c) ? c.viz.provaId : '']).filter(Boolean));
+  const ids = new Set((S.cards || []).flatMap(c => [...(c.provas || []), _evidenceOn(c) ? c.evidence.provaId : '', ...(_vizOn(c) ? [_vizAtual(c.viz).provaId, ...(_vizAtual(c.viz).provaIds || [])] : [])]).filter(Boolean));
   const usadas = todas.filter(p => ids.has(p.id));
   const nomes = (usadas.length ? usadas : todas).map(p => _nomeFonte(p).replace(/\s*\([^)]*\)/g, '').split(',')[0].trim()).filter(Boolean);
   const fotos = [...new Set((S.cards || []).map(c => _fotoUsada(c)?.credito).filter(Boolean))].slice(0, 6);
@@ -9102,8 +9390,16 @@ async function sugerirVisuais(manual) {
   const blocoProvas = provas.map(p => `${p.id}) ${p.manchete_pt || ''} | ${p.dado || ''} (${p.fonte_veiculo || ''}${p.fonte_data ? ', ' + p.fonte_data : ''})`).join('\n');
   const blocoCards = lista.map(({ c, i }) => `CARD ${i + 1}: ${_plainText(c.title.text)} — ${_plainText(c.body.text)}`).join('\n');
   if (!/\d/.test(blocoProvas + blocoCards.replace(/CARD \d+:/g, ''))) { cards.forEach(c => { c.vizVisto = true; }); if (manual) { window._vizMsg = { idx: S.activeCardIdx, t: 'Não achei números nem datas neste carrossel. Você pode preencher à mão.' }; renderCardSidebar(); } return; }
-  window._vizBuscando = true; if (manual) renderCardSidebar();
-  const prompt = `Você é editor de dados de um perfil no Instagram. Veja os cards de um carrossel e as provas pesquisadas. Indique em quais cards (no máximo 3) um visual simples faz o leitor ENTENDER MELHOR o dado. Se nenhum ganhar com isso, devolva a lista vazia: visual não é enfeite.
+  window._vizBuscando = true; if (manual) renderCardSidebar(); _pintarConviteViz();
+  const prompt = `Você é editor de dados de um perfil no Instagram. Veja os cards de um carrossel e as provas pesquisadas. Olhe TODOS os cards que têm número, porcentagem ou data, inclusive os que são só texto, e indique em quais (no máximo 4) um visual faz o leitor ENTENDER o dado sem precisar ler o texto. Se nenhum ganhar com isso, devolva a lista vazia: visual não é enfeite.
+
+COMO ESCOLHER: primeiro descubra a PERGUNTA que o número responde naquele card, depois o tipo que responde a ela:
+- "Quantos são? Quanto sobrou?" → "dez"
+- "Quanto falta? Quanto já foi feito?" → "cem"
+- "Quanto tempo passou entre uma coisa e outra?" → "calendario"
+- "Qual é maior? Que pedaço é este do total?" → "comparacao"
+- "Como a história andou?" (3 datas ou mais) → "tempo"
+- Só use "numero" quando nenhum dos outros responde e o valor sozinho já impressiona.
 
 CARDS:
 ${blocoCards}
@@ -9112,6 +9408,9 @@ PROVAS:
 ${blocoProvas || '(nenhuma)'}
 
 TIPOS:
+- ${VIZ_PEDIDO.dez}
+- ${VIZ_PEDIDO.cem}
+- ${VIZ_PEDIDO.calendario}
 - "numero": um número forte sozinho. Uma linha: "valor | o que é". Só use mais linhas quando o texto traz 2 ou 3 partes que SOMADAS dão exatamente esse total.
 - "comparacao": 2 a 5 valores que contam A MESMA COISA (agências com agências, reais com reais, títulos com títulos), lado a lado: antes e depois, A contra B, ranking, parte e total. Uma linha por valor. Comece com * a linha que é a notícia. Preencha "medida" com o que todos os valores contam; se não der para dizer em uma palavra só, não é comparação. ERRADO: 11 agências, 5 regiões e o ano 2030. ERRADO: idade do público e idade do banco.
 - "tempo": de 3 a 6 momentos, TODOS com data (ano, mês ou dia), do mais antigo ao mais novo. "data | o que aconteceu". Comece com * o momento principal. Com menos de 3 datas, não use.
@@ -9121,35 +9420,55 @@ REGRAS:
 - Descrição curta: até 7 palavras (linha do tempo: até 8), linguagem simples.
 - A descrição diz exatamente o que a prova diz que aquele número mede. Encurtar não pode mudar o sentido. Ex.: "81% dizem que confiar na marca pesa na compra" vira "consideram a confiança ao comprar"; NUNCA "confiam nas marcas". Se não couber sem mudar o sentido, não sugira.
 - Valor e data ficam antes do "|", só com o número e a medida (R$, %, mil). O resto vai na descrição.
-- O visual precisa combinar com o que AQUELE card diz. Não repita o mesmo dado em dois cards.
-- "prova": a letra da prova de onde veio o dado; se veio só do texto do card, "".
+- O visual precisa combinar com o que AQUELE card diz e usar os valores dele. Não repita o mesmo dado em dois cards. Prefira tipos diferentes ao longo do carrossel.
+- Na comparação, todos os valores vêm do mesmo card ou da mesma prova: nunca misture valores de épocas diferentes.
+- "provas": as letras de todas as provas de onde vieram os dados; se vieram só do texto do card, [].
+- O que é previsão aparece como previsão na descrição ("previsão: reabertura total"), nunca como fato.
 
 Responda SOMENTE com um JSON, sem nada depois dele. Pense primeiro dentro de "analise" (até 60 palavras: quais dados valem e por quê) e só então preencha "visuais":
-{"analise":"...","visuais":[{"card":3,"tipo":"comparacao","medida":"agências","linhas":["3,9 mil | agências e postos","*11 | já com a marca nova"],"prova":"A"}]}`;
+{"analise":"...","visuais":[{"card":3,"tipo":"comparacao","medida":"agências","linhas":["3,9 mil | agências e postos","*11 | já com a marca nova"],"provas":["A"]},{"card":5,"tipo":"dez","op":"some","icone":"moeda","linhas":["40% | corte na verba"],"provas":["B"]}]}`;
   let achou = 0, falhou = false;
   try {
-    const bruto = await callClaude(prompt, 1200, 1, 45000, VIZ_IA), ini = Math.max(bruto.lastIndexOf('{"analise"'), 0);
+    const bruto = await callClaude(prompt, 1500, 1, 45000, VIZ_IA), ini = Math.max(bruto.lastIndexOf('{"analise"'), 0);
     const r = extractJSON(bruto.slice(ini));   // se a IA se corrigir no meio, vale a última resposta
     if (S.cards[0] !== sid && !S.cards.includes(lista[0]?.c)) return;   // trocou de carrossel enquanto a IA pensava
     const base = new Set(_vizTokens(blocoProvas + ' ' + lista.map(({ c }) => _plainText(c.title.text) + ' ' + _plainText(c.body.text)).join(' ')));
-    (Array.isArray(r?.visuais) ? r.visuais : []).slice(0, 3).forEach(v => {
+    await Promise.all((Array.isArray(r?.visuais) ? r.visuais : []).slice(0, 4).map(async v => {
       const alvo = lista.find(x => x.i === +v.card - 1)?.c;
       let ls = (Array.isArray(v.linhas) ? v.linhas : []).map(l => String(l).replace(/\n/g, ' ').trim()).filter(Boolean);
       // Número com partes que não fecham a conta: fica só o número
       if (v.tipo === 'numero') { const d = _vizDados({ tipo: 'numero', linhas: ls.join('\n') }); if (d.erro || d.aviso) ls = ls.slice(0, 1); }
-      const linhas = ls.join('\n'), datas = ls.map(l => l.replace(/^\*\s*/, '').split('|')[0].trim());
-      if (v.tipo === 'comparacao' && (!v.medida || datas.some(d => /^(19|20)\d\d$/.test(d)))) return;   // ano não é quantidade
-      if (v.tipo === 'tempo' && datas.some(d => !/\d|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/i.test(d))) return;
-      if (!alvo || _vizDados({ tipo: v.tipo, linhas }).erro || _vizTokens(linhas).some(n => !base.has(n))) return;
-      const pv = provas.find(p => p.id === v.prova);
-      alvo.vizSug = { tipo: v.tipo, linhas, fonte: pv ? _vizFonte(pv) : '', provaId: pv ? pv.id : '' };
+      let linhas = ls.join('\n'); const texto = alvo ? _plainText(alvo.title.text) + ' — ' + _plainText(alvo.body.text) : '';
+      if (!alvo || !_vizValido(v.tipo, linhas, v.medida, base, texto, provas)) return;
+      linhas = await _vizConferir(v.tipo, linhas, texto, blocoProvas, v.op).catch(() => ''); if (!linhas) return;   // sem conferência, não sugere
+      const ids = _vizProvas([v.prova, ...(Array.isArray(v.provas) ? v.provas : [])], linhas, provas);
+      alvo.vizSug = { tipo: v.tipo, linhas, op: v.op || '', icone: _vizIconeIA(v.tipo, v.icone, linhas), fonte: _fonteDasProvas(ids), provaId: ids[0] || '', provaIds: ids };
       achou++;
-    });
-    S.cards.forEach(c => { c.vizVisto = true; });
+    }));
+    cards.forEach(c => { c.vizVisto = true; });
+    if (S.cards[0] !== sid && !S.cards.includes(lista[0]?.c)) return;
   } catch (e) { falhou = true; console.warn('Sugestão de visual:', e.message); }
-  finally { window._vizBuscando = false; }
+  finally { window._vizBuscando = false; _pintarConviteViz(); }
   if (manual) window._vizMsg = { idx: S.activeCardIdx, t: falhou ? 'Não consegui analisar agora. Tente de novo em instantes.' : achou ? '' : 'A IA não achou um dado que ganhe com um visual. Você pode preencher à mão.' };
   if (S.step === 4) { renderCardSidebar(); if (achou) autoSave(); }
+}
+
+// Aviso acima dos cards: quais ficam mais fáceis de entender com uma animação
+function _pintarConviteViz() { ['viz-convite', 'viz-convite-mob'].forEach(id => { const el = document.getElementById(id); if (el) _pintarConviteEm(el); }); }
+function _pintarConviteEm(el) {
+  const sug = S.cards.map((c, i) => ({ c, i })).filter(({ c }) => c.vizSug && _vizModo(c) === 'sem' && c.bg.type !== 'video' && !(c.bg.type === 'image' && !c.bg.boxMode));
+  if (window._vizBuscando) { el.innerHTML = '<div class="viz-conv" role="status"><span>Procurando números que ficam mais claros com um visual...</span></div>'; return; }
+  if (!sug.length || window._vizConvFora === S.cards[0]) { el.innerHTML = ''; return; }
+  const anim = S.cards.filter(c => _vizModo(c) === 'animado').length;
+  el.innerHTML = `<div class="viz-conv"><span>${anim >= 2 ? 'Você já tem ' + anim + ' cards animados, um bom limite. Se quiser trocar, estes também ganham com um visual:' : sug.length > 1 ? 'Estes cards ficam mais fáceis de entender com uma animação:' : 'Este card fica mais fácil de entender com uma animação:'}</span>
+    <div class="viz-conv-b">${sug.map(({ c, i }) => `<button onclick="usarSugestaoViz(${i})">Card ${i + 1}: ${VIZ_TIPOS[c.vizSug.tipo]}</button>`).join('')}<button class="fora" onclick="window._vizConvFora=S.cards[0];_pintarConviteViz()">Agora não</button></div></div>`;
+}
+function usarSugestaoViz(i) {
+  const card = S.cards[i]; if (!card?.vizSug) return;
+  if (card.viz?.antes) _vizTirar(card);
+  card.viz = { ...card.vizSug, modo: 'sem', antes: null, porTipo: card.viz?.porTipo || {} };
+  selectCard(i); setCardViz(i, 'animado'); autoSave();
+  document.querySelector(`#carousel-scroll canvas[data-viz="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
 }
 
 // Painel do card
@@ -9169,12 +9488,17 @@ function _vizPainel(card, idx) {
     ${window._vizBuscando ? nota('Procurando dados que ganham com um visual...') : !onde.length && modo === 'sem' ? `<button style="${bt}" onclick="sugerirVisuais(true)">✦ Sugerir com IA</button>` : ''}
     ${aberto ? `
       <select aria-label="Tipo de visual" onchange="setVizCampo(${idx},'tipo',this.value)" style="${campo}">${Object.entries(VIZ_TIPOS).map(([k, l]) => `<option value="${k}" ${v.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div><div class="field-label" style="margin-bottom:5px;">Dados, um por linha: ${v.tipo === 'tempo' ? 'data | o que aconteceu' : 'valor | descrição'}</div>
-        <textarea rows="4" oninput="setVizCampo(${idx},'linhas',this.value)" placeholder="${v.tipo === 'tempo' ? '1997 | nasce o logo&#10;*2026 | marca nova&#10;2030 | fim da troca' : v.tipo === 'comparacao' ? '3,9 mil | agências&#10;*11 | com a marca nova' : '24,6 mil | pontos de atendimento'}" style="${campo}min-height:0;height:auto;resize:vertical;">${_escHtml(v.linhas || '')}</textarea>
-        <div style="font-size:0.66rem;color:var(--muted);margin-top:3px;">Comece a linha com * para destacar.</div></div>` : ''}
+      ${v.buscando ? nota('Procurando os dados nas suas provas...') : msg ? `<div role="status" style="font-size:0.72rem;line-height:1.5;color:#c2410c;">${_escHtml(msg)}</div>` : ''}
+      <div><div class="field-label" style="margin-bottom:5px;">Dados${['dez', 'cem'].includes(v.tipo) ? '' : ', um por linha'}: ${v.tipo === 'tempo' || v.tipo === 'calendario' ? 'data | o que aconteceu' : 'valor | descrição'}</div>
+        <textarea rows="${['dez', 'cem'].includes(v.tipo) ? 2 : 4}" oninput="setVizCampo(${idx},'linhas',this.value)" placeholder="${v.tipo === 'dez' ? '90% | corte na verba' : v.tipo === 'cem' ? '31% | ainda por arrecadar' : v.tipo === 'calendario' ? 'setembro de 2018 | o incêndio&#10;novembro de 2021 | a obra começa' : v.tipo === 'tempo' ? '1997 | nasce o logo&#10;*2026 | marca nova&#10;2030 | fim da troca' : v.tipo === 'comparacao' ? '3,9 mil | agências&#10;*11 | com a marca nova' : '24,6 mil | pontos de atendimento'}" style="${campo}min-height:0;height:auto;resize:vertical;">${_escHtml(v.linhas || '')}</textarea>
+        ${['comparacao', 'tempo'].includes(v.tipo) ? '<div style="font-size:0.66rem;color:var(--muted);margin-top:3px;">Comece a linha com * para destacar.</div>' : ''}</div>
+      ${VIZ_OP[v.tipo] ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <label style="display:block;"><span class="field-label" style="display:block;margin-bottom:5px;">O número mostra</span><select onchange="setVizCampo(${idx},'op',this.value)" style="${campo}">${Object.entries(VIZ_OP[v.tipo]).map(([k, l]) => `<option value="${k}" ${_vizOp(v) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label style="display:block;"><span class="field-label" style="display:block;margin-bottom:5px;">Desenho</span><select onchange="setVizCampo(${idx},'icone',this.value)" style="${campo}">${Object.entries(VIZ_ICONE[v.tipo]).map(([k, l]) => `<option value="${k}" ${_vizIcone(v) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>` : ''}
+      ${card.evidence?.visible && card.evidence.manchete ? `<label style="display:flex;align-items:center;gap:8px;font-size:0.75rem;color:var(--ink2);cursor:pointer;min-height:28px;"><input type="checkbox" ${v.semManchete ? '' : 'checked'} onchange="setVizCampo(${idx},'semManchete',!this.checked)"> Manter a manchete da notícia</label>` : ''}` : ''}
     ${(() => { const pv = (sug && modo === 'sem' ? sug : v).provaId, p = pv && (aberto || sug) ? _provasList().find(x => x.id === pv) : null;
       return p ? nota(`<strong>Confira com a prova:</strong> ${_escHtml(p.dado || p.manchete_pt)}${p.fonte_url ? ` <a href="${_escHtml(p.fonte_url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">↗ Ver fonte</a>` : ''}`) : ''; })()}
-    <div id="viz-aviso" aria-live="polite" style="font-size:0.7rem;line-height:1.45;color:#c2410c;">${_escHtml(d.erro || d.aviso || msg || '')}</div>
+    <div id="viz-aviso" aria-live="polite" style="font-size:0.7rem;line-height:1.45;color:#c2410c;">${_escHtml(d.erro || d.aviso || (aberto ? '' : msg) || '')}</div>
     ${v.editado && modo !== 'sem' ? `<div class="rt-warn">Dado alterado: confira se continua batendo com a fonte.</div>` : ''}
     ${modo === 'animado' ? `<div style="display:flex;gap:6px;"><button style="${bt}flex:1" onclick="tocarViz(${idx})">▶ Ver animação</button><button style="${bt}flex:1" onclick="exportarVizMp4(${idx},this)">↓ Baixar vídeo</button></div>` : ''}
     ${modo === 'animado' && anim > 2 ? nota(`${anim} cards animados neste carrossel. Mais de dois costuma cansar.`) : ''}
@@ -9241,7 +9565,9 @@ function _evidenceLayout(card) {
   const dado = _plainText(e.dado || '').trim();
   const DBAR = 8;   // barra + recuo do dado
   // Rodapé numa linha: origem · data (corta com reticências)
-  let foot = [e.origem, e.data].filter(Boolean).join(' · ');
+  // a origem às vezes já traz a data: não repete
+  const anoFoot = (e.data || '').match(/\d{4}/)?.[0];
+  let foot = [e.origem, e.data && !(anoFoot && (e.origem || '').includes(anoFoot)) ? e.data : ''].filter(Boolean).join(' · ');
   if (foot) {
     ctx.font = `400 6px ${DFAM}`;
     if (ctx.measureText(foot).width > innerW) {
@@ -10170,6 +10496,7 @@ function _mobEdMount() {
         <div class="me-count" id="me-count"></div>
         <button class="me-btn me-export" onclick="_mobExport()">Exportar</button>
       </div>
+      <div id="viz-convite-mob"></div>
       <div class="me-stage" id="me-stage"></div>
       <div class="me-dots" id="me-dots"></div>
       <div class="me-sheet" id="me-sheet"></div>
@@ -10643,6 +10970,7 @@ function renderCardSidebar() {
   const card = S.cards[idx];
   if (!card) return;
 
+  _pintarConviteViz();
   const b = getBrand();
   const total = S.cards.length;
 
