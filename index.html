@@ -1020,6 +1020,23 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .olhares-nota { font-size: 0.75rem; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
 .olhares-body textarea + .olhares-nota { margin: 6px 0 0; }
 .cf-card { margin-bottom: 16px; }
+.gf-card { margin: 16px 0; }
+.gf-pagina { padding: 12px 0; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--ink); } .gf-pagina a { color: var(--accent); text-decoration: none; } .gf-pagina small { color: var(--muted); font-size: 0.7rem; line-height: 1.45; }
+.gf-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 16px; margin-top: 10px; }
+.gf-item { margin: 0; display: flex; flex-direction: column; min-width: 0; }
+.gf-foto { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16/10; border-radius: 8px; overflow: hidden; background: var(--surface2); border: 1px solid var(--border); font-size: 0.74rem; }
+.gf-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gf-item figcaption { margin-top: 8px; font-size: 0.76rem; line-height: 1.4; } .gf-item figcaption b, .gf-item figcaption small { display: block; overflow-wrap: anywhere; }
+.gf-item .cf-acts { margin-top: auto; padding-top: 8px; }
+.gf-link { margin-top: 6px; } .gf-termo { font-size: 0.7rem; line-height: 1.5; color: var(--muted); margin: 12px 0 0; }
+.gf-bt { padding: 8px 14px; border-radius: 20px; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font-size: 0.78rem; cursor: pointer; }
+.gf-janela { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.gf-janela > div { background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 14px; padding: 22px; width: 100%; max-width: 440px; max-height: 88vh; overflow: auto; font-size: 0.82rem; line-height: 1.5; }
+.gf-janela p { margin: 12px 0 0; } .gf-tit { font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 1rem; }
+.gf-janela select, .gf-janela textarea { display: block; width: 100%; margin-top: 8px; padding: 9px 10px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--ink); font: inherit; font-size: 0.82rem; }
+.gf-janela label { display: block; margin-top: 12px; } .gf-ok { display: flex !important; gap: 8px; align-items: flex-start; cursor: pointer; } .gf-ok input { margin-top: 3px; }
+.gf-janela button:disabled { opacity: 0.45; cursor: default; } #gf-erro { color: #c81e1e; } #gf-erro:empty { display: none; } .gf-janela .cf-acts { margin-top: 14px; }
+@media (max-width: 767px) { .gf-janela select, .gf-janela textarea { font-size: 16px; } .gf-grade { grid-template-columns: 1fr; } .gf-bt { min-height: 40px; } }
 .cf-item { padding: 12px 0; border-top: 1px solid var(--border); font-size: 0.84rem; line-height: 1.5; color: var(--ink); }
 .cf-item a { font-size: 0.74rem; color: var(--accent); text-decoration: none; }
 .cf-pill { display: inline-block; font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 20px; margin-bottom: 6px; background: var(--surface2); color: var(--ink2); }
@@ -5168,7 +5185,7 @@ function resetAll() {
     step:0, inputMode:'text', insumo:'', insumoFinal:'', isUrl:false, urlExtracted:false,
     imageData:null, imageAnalyzed:false, imageMime:'image/jpeg', cardImages:{}, editedCards: new Set(),
     fonteMode:'enriquecer', funil:'auto', tom:'Autoridade', triagem:null, triagemDeep:null, showDeep:false, headlines:[], headlineAngle:'', trendSource:null,
-    selectedHeadline:null, espinha:null, espinhaSources:[], genKeys:{}, profundidade:'padrao', roteiro:null, roteiroCompleto:null, cardCount:'auto', selectedTemplate:null, renderCards:[], renderAnalysis:null, sources:[], postDescricao:'', postComentario:'',
+    selectedHeadline:null, espinha:null, espinhaSources:[], genKeys:{}, profundidade:'padrao', roteiro:null, roteiroCompleto:null, cardCount:'auto', selectedTemplate:null, renderCards:[], renderAnalysis:null, sources:[], midias:null, fotosUsadas:{}, semFontesDesc:false, postDescricao:'', postComentario:'',
     imageGuide:null, semana:'', importado:false, selo:null, tag:undefined, tagOpcoes:[], tagManual:false, cards:[], activeCardIdx:0, brandId:'', exportadoEm:null, editadoEm:null });
   initSidebar();
   document.getElementById('canvas').innerHTML = `
@@ -5775,7 +5792,9 @@ async function runEspinha() {
     _syncProofSources();
     _markGen('espinha');
 
+    S.midias = null;
     S.step = 3; initSidebar(); renderEspinha(); autoSave();
+    buscarMidias();   // em segundo plano: a pessoa já escolhe o olhar
   } catch(e) { stopStepLoading(); showError(e.message, handlePrimary); }
   document.getElementById('primary-btn').disabled = false;
 }
@@ -6255,7 +6274,7 @@ function renderEspinha() {
         <tr><td style="${tdStyle}">Direção</td><td>${_direcaoHtml(e.direcao)}</td></tr>
         ${e.leva ? `<tr><td style="${tdStyle}">O que a pessoa leva</td><td>${_escHtml(e.leva)}</td></tr>` : ''}
       </table>
-    </div>${srcHtml}`;
+    </div>${srcHtml}<div id="galeria-fontes">${_galeriaHtml()}</div>`;
 }
 
 
@@ -8309,6 +8328,7 @@ function renderFinal() {
       </div>
     </div>
     ${buildSourcesHtml()}
+    <div id="galeria-fontes">${_galeriaHtml()}</div>
     <div class="post-section">
       <div class="post-card">
         <div class="post-card-header">
@@ -8767,6 +8787,179 @@ function setVizCampo(idx, campo, valor) {
   clearTimeout(_vizEdT); _vizEdT = setTimeout(() => { refreshCard(idx); if (campo === 'tipo') renderCardSidebar(); }, campo === 'tipo' ? 0 : 250);
 }
 
+// ── FOTOS E VÍDEOS DAS FONTES ──
+// A pesquisa já traz o que as páginas mostram, com crédito, link e um aviso. Quem decide usar é a pessoa.
+// S.midias = { chave, paginas:[{ pagina, veiculo, soLink, motivo, itens:[{ tipo, src, url, legenda, credito, aviso, motivo }] }] }
+// S.fotosUsadas = { assinatura da imagem: { credito, pagina, aviso } } → o crédito acompanha a foto se o card mudar de lugar ou de template
+const MIDIA_AVISO = { pode: ['ok', 'Uso liberado'], confira: ['duvida', 'Confirme antes de usar'], referencia: ['ruim', 'Só referência'] };
+const MIDIA_TERMO = 'O Storycards mostra o que cada página informa e não garante os direitos de uso. A decisão de publicar e a responsabilidade por direitos autorais, de imagem e de marca são de quem publica.';
+function _midiaFontes() {
+  const vistas = new Set();
+  return [...(S.sources || []), ...(S.espinhaSources || [])].filter(f => /^https?:\/\//i.test(f?.url || '') && !vistas.has(f.url) && vistas.add(f.url)).slice(0, 8).map(f => ({ url: f.url, veiculo: f.veiculo || '' }));
+}
+const _midiaChave = () => _midiaFontes().map(f => f.url).join('|');
+async function buscarMidias() {
+  const fontes = _midiaFontes(), chave = _midiaChave(), dono = S.espinha;
+  if (!fontes.length || window._midiaBuscando === chave) return;
+  window._midiaBuscando = chave; window._midiaErro = ''; _pintarGaleria();
+  try {
+    const r = await fetchWithTimeout(BACKEND_URL + '/api/midias', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await getFreshAuthToken() }, body: JSON.stringify({ fontes }) }, 45000);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Não consegui ler as fontes agora');
+    if (S.espinha === dono && _midiaChave() === chave) { S.midias = { chave, paginas: d.paginas || [] }; autoSave(); }
+  } catch (e) { if (_midiaChave() === chave) window._midiaErro = /timeout|fetch/i.test(e.message) ? 'Não consegui ler as fontes agora.' : e.message; }
+  if (window._midiaBuscando === chave) window._midiaBuscando = '';
+  _pintarGaleria();
+}
+function _pintarGaleria() { const el = document.getElementById('galeria-fontes'); if (el) el.innerHTML = _galeriaHtml(); }
+const _midiaAtt = s => _escHtml(String(s || '')).replace(/"/g, '&quot;');
+const _midiaLink = u => /^https?:\/\//i.test(u || '') ? _midiaAtt(u) : '';
+function _galeriaHtml() {
+  const fontes = _midiaFontes(), m = S.midias, buscando = window._midiaBuscando && window._midiaBuscando === _midiaChave();
+  if (!fontes.length && !m) return '';
+  const topo = `<div class="triagem-header"><div class="triagem-title">Fotos e vídeos das fontes</div></div>`;
+  const bt = t => `<button type="button" class="gf-bt" onclick="buscarMidias()">${t}</button>`;
+  if (buscando) return `<div class="espinha-card gf-card">${topo}<div class="olhares-body" role="status"><p class="olhares-nota">Procurando fotos e vídeos nas páginas da pesquisa...</p></div></div>`;
+  if (!m) return `<div class="espinha-card gf-card">${topo}<div class="olhares-body"><p class="olhares-nota">${window._midiaErro ? _escHtml(window._midiaErro) : 'Veja as imagens que aparecem nas páginas da pesquisa, com crédito e aviso de uso.'}</p>${bt(window._midiaErro ? 'Tentar de novo' : 'Buscar fotos nas fontes')}</div></div>`;
+  const comCards = S.step === 4 && S.cards.length > 0;
+  const item = (x, p, i, j) => {
+    const [cls, rot] = MIDIA_AVISO[x.aviso] || MIDIA_AVISO.confira, video = x.tipo === 'video', src = _midiaLink(x.src);
+    return `<figure class="gf-item">
+      <a class="gf-foto" href="${_midiaLink(video ? x.url : p.pagina)}" target="_blank" rel="noopener noreferrer" aria-label="${video ? 'Abrir o vídeo' : 'Abrir a página da foto'}">${src ? `<img src="${src}" alt="${_midiaAtt(x.legenda || 'Foto de ' + p.veiculo)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"/>` : ''}<span>${video ? '▶ Ver o vídeo' : 'Abrir na página'}</span></a>
+      <figcaption><span class="cf-pill ${cls}">${rot}</span>
+        ${x.credito ? `<b>Foto: ${_escHtml(x.credito)}</b>` : video ? '<b>Vídeo</b>' : '<b>Sem crédito na página</b>'}
+        <small>${_escHtml(x.motivo || '')}</small></figcaption>
+      <div class="cf-acts">${comCards && !video && x.aviso !== 'referencia' ? `<button type="button" class="on" onclick="usarFotoFonte(${i},${j})">Usar em um card</button>` : ''}
+        ${x.aviso !== 'pode' ? `<button type="button" onclick="pedirLiberacao(${i},${j})">Pedir liberação</button>` : ''}
+        ${video ? '' : `<button type="button" onclick="criarImagemNova(${i},${j})">Criar uma nova</button>`}</div>
+    </figure>`;
+  };
+  const com = m.paginas.map((p, i) => [p, i]).filter(([p]) => p.itens?.length), sem = m.paginas.filter(p => !p.itens?.length);
+  return `<div class="espinha-card gf-card">${topo}<div class="olhares-body">
+    <p class="olhares-nota">${com.length ? `O aviso vem do que a página informa. Na dúvida, peça a liberação.${comCards ? '' : ' Quando o carrossel estiver montado, dá para colocar a foto em um card.'}` : 'As páginas desta pesquisa não entregaram fotos. Você pode abrir cada uma para ver.'}</p>
+    ${com.map(([p, i]) => `<div class="gf-pagina"><a href="${_midiaLink(p.pagina)}" target="_blank" rel="noopener noreferrer">↗ ${_escHtml(p.veiculo || _hostDe(p.pagina))}</a><div class="gf-grade">${p.itens.map((x, j) => item(x, p, i, j)).join('')}</div></div>`).join('')}
+    ${sem.length ? `<div class="gf-pagina"><b>Só o link</b>${sem.map(p => `<div class="gf-link"><a href="${_midiaLink(p.pagina)}" target="_blank" rel="noopener noreferrer">↗ ${_escHtml(p.veiculo || _hostDe(p.pagina))}</a> <small>${_escHtml(p.motivo || '')}</small></div>`).join('')}</div>` : ''}
+    ${m.chave !== _midiaChave() ? bt('As fontes mudaram: buscar de novo') : ''}
+    <p class="gf-termo">${MIDIA_TERMO}</p>
+  </div></div>`;
+}
+// Janela simples do app, com foco preso ao conteúdo e Esc para fechar
+function _janela(titulo, corpo) {
+  document.getElementById('gf-janela')?.remove();
+  const volta = document.activeElement, m = document.createElement('div');
+  m.id = 'gf-janela'; m.className = 'gf-janela'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', titulo);
+  m.innerHTML = `<div><div class="gf-tit">${_escHtml(titulo)}</div>${corpo}</div>`;
+  const fechar = () => { m.remove(); document.removeEventListener('keydown', esc); volta?.focus?.(); m.aoFechar?.(); };
+  const esc = e => {
+    if (e.key === 'Escape') return fechar();
+    if (e.key !== 'Tab') return;
+    const f = [...m.querySelectorAll('button:not(:disabled),select,textarea,input')], a = document.activeElement;
+    if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  };
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-fechar]')) fechar(); });
+  document.addEventListener('keydown', esc);
+  document.body.appendChild(m); m.fechar = fechar;
+  m.querySelector('select,textarea,input,button')?.focus();
+  return m;
+}
+const _midiaCredito = (x, p) => x.credito || `Reprodução/${p.veiculo || _hostDe(p.pagina)}`;
+const _fotoSig = src => src ? `${src.length}:${src.slice(src.length >> 1, (src.length >> 1) + 24)}:${src.slice(-16)}` : '';
+const _fotoUsada = card => card?.bg?.type !== 'video' && (card?.bg?.type === 'image' || card?.bg?.boxMode) && card.bg.imageSrc ? (S.fotosUsadas || {})[_fotoSig(card.bg.imageSrc)] || null : null;
+function usarFotoFonte(i, j) {
+  const p = S.midias?.paginas[i], x = p?.itens[j]; if (!x) return;
+  const livre = S.cards.findIndex(_needsPhoto), pode = x.aviso === 'pode';
+  const m = _janela('Usar esta foto', `<label>Em qual card?<select id="gf-card">${S.cards.map((c, n) => `<option value="${n}" ${n === Math.max(0, livre) ? 'selected' : ''}>Card ${n + 1}${n === 0 ? ' (capa)' : ''}${_needsPhoto(c) ? ' · espaço para foto' : c.bg.imageSrc ? ' · troca a foto atual' : ''}</option>`).join('')}</select></label>
+    <p>O crédito <b>Foto: ${_escHtml(_midiaCredito(x, p))}</b> entra no card e na descrição.</p>
+    ${pode ? '' : `<label class="gf-ok"><input type="checkbox" id="gf-ok"/><span>Tenho autorização ou assumo a decisão de usar esta foto.</span></label>`}
+    <p class="gf-termo">${MIDIA_TERMO}</p><p id="gf-erro" role="alert"></p>
+    <div class="cf-acts"><button type="button" class="on" id="gf-vai" ${pode ? '' : 'disabled'}>Colocar no card</button><button type="button" data-fechar>Cancelar</button></div>`);
+  const vai = m.querySelector('#gf-vai'), ok = m.querySelector('#gf-ok');
+  if (ok) ok.onchange = () => { vai.disabled = !ok.checked; };
+  vai.onclick = async () => {
+    const idx = +m.querySelector('#gf-card').value, card = S.cards[idx];
+    vai.disabled = true; vai.textContent = 'Trazendo a foto...';
+    try {
+      const r = await fetchWithTimeout(BACKEND_URL + '/api/midias/foto', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await getFreshAuthToken() }, body: JSON.stringify({ url: x.src }) }, 30000);
+      if (!r.ok) throw new Error();
+      const foto = await r.blob();
+      if (!document.body.contains(m) || S.cards[idx] !== card) return;
+      if (!(await applyImageFileToCardBg(idx, foto))) throw new Error();
+      S.fotosUsadas = { ...(S.fotosUsadas || {}), [_fotoSig(card.bg.imageSrc)]: { credito: _midiaCredito(x, p), pagina: p.pagina, aviso: x.aviso } };
+      _refazTexto(card); refreshCard(idx); _fontesNaDescricao(); selectCard(idx); autoSave();
+      m.fechar();
+      document.querySelectorAll('#carousel-scroll .c-card-wrap')[idx]?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    } catch (e) {
+      m.querySelector('#gf-erro').textContent = 'O site não deixou trazer esta foto. Abra a página, baixe a imagem e suba no card.';
+      vai.disabled = false; vai.textContent = 'Tentar de novo';
+    }
+  };
+}
+function _janelaTexto(titulo, nota, texto) {
+  const m = _janela(titulo, `<p>${nota}</p><textarea rows="11" id="gf-texto" aria-label="${_midiaAtt(titulo)}"></textarea><div class="cf-acts"><button type="button" class="on" id="gf-copiar">Copiar</button><button type="button" data-fechar>Fechar</button></div>`);
+  const t = m.querySelector('#gf-texto'), b = m.querySelector('#gf-copiar');
+  t.value = texto;
+  b.onclick = async () => { try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); };
+  return m;
+}
+function pedirLiberacao(i, j) {
+  const p = S.midias?.paginas[i], x = p?.itens[j]; if (!x) return;
+  const b = getBrand(), perfil = (b.handle || '').trim(), video = x.tipo === 'video', oque = video ? 'o vídeo' : 'a foto', tema = S.triagem?.tema_central || '';
+  const quem = /divulga|assessoria|imprensa/i.test(x.credito) ? 'o marketing ou a assessoria da marca que divulgou' : x.credito ? `o autor da foto (${_escHtml(x.credito)}) e, se aparecer uma marca, também para o marketing dela` : 'a página que publicou, perguntando de quem é, e para o marketing da marca que aparece';
+  _janelaTexto('Pedir liberação', `Mande para ${quem}. Guarde a resposta por escrito.`,
+`Olá! Tudo bem?
+
+Sou ${b.name ? 'da ' + b.name : '[seu nome]'}${perfil ? ` (${perfil.startsWith('@') ? perfil : '@' + perfil} no Instagram)` : ''} e estou preparando um carrossel${tema ? ` sobre "${tema}"` : ''}.
+
+Gostaria de pedir autorização para usar ${oque} que aparece nesta página:
+${p.pagina}${video ? `\nVídeo: ${x.url}` : ''}${x.legenda ? `\nLegenda: ${x.legenda}` : ''}
+
+Uso: publicação no Instagram do perfil, com crédito${x.credito ? ` para ${x.credito}` : ''}.
+
+Vocês podem confirmar se o uso está liberado e como preferem o crédito? Se ${video ? 'o arquivo' : 'a imagem'} tiver outro responsável, podem me indicar o contato?
+
+Obrigado!`);
+}
+async function criarImagemNova(i, j) {
+  const p = S.midias?.paginas[i], x = p?.itens[j]; if (!x) return;
+  const nota = 'Um pedido pronto para colar na sua IA de imagem. Ele cria uma <b>cena nova</b> sobre o mesmo assunto: refazer a mesma foto só mudando o ângulo ainda pode ser cópia.';
+  const m = _janelaTexto('Criar uma imagem nova', nota, 'Escrevendo o pedido...'), t = m.querySelector('#gf-texto'), b = m.querySelector('#gf-copiar');
+  b.disabled = true;
+  try {
+    const r = extractJSON(await callClaude(`Escreva um pedido em português para uma IA de imagem criar uma foto editorial ORIGINAL para um carrossel.
+TEMA DO CARROSSEL: ${S.triagem?.tema_central || ''}
+CAPA: ${_plainText(`${S.selectedHeadline?.l1 || ''} ${S.selectedHeadline?.l2 || ''}`).trim()}
+ASSUNTO DA FOTO DE REFERÊNCIA (só a legenda; você não viu a foto): ${x.legenda || 'sem legenda'}
+
+REGRAS
+- Invente uma cena diferente que conte o mesmo assunto: outro lugar, outro objeto principal, outra composição. Não descreva nem imite a foto de referência.
+- Sem logotipo, marca, uniforme oficial, embalagem de marca ou personagem. Sem pessoa real ou parecida com alguém conhecido. Se houver gente, que seja anônima e sem rosto em destaque.
+- Sem nenhum texto, letra ou número na imagem.
+- Não simule um flagrante ou acontecimento real: é uma ilustração do tema.
+- Formato vertical 4:5, com área calma para o título.
+Até 90 palavras, concreto: cena, luz, enquadramento, cores, clima.
+Responda SOMENTE com JSON: {"pedido":""}`, 700, 4, 60000, { model: 'claude-haiku-5-5', kind: 'revisao' }));
+    if (!r.pedido) throw new Error();
+    t.value = r.pedido; b.disabled = false;
+  } catch (e) { t.value = 'Não consegui escrever o pedido agora. Feche e tente de novo.'; }
+}
+// Antes de exportar: lembra, uma vez, das fotos que ainda dependem de liberação
+async function _antesDeExportar() {
+  if (!(await _confirmPhotoPlaceholders())) return false;
+  const pend = S.cards.map((c, i) => _fotoUsada(c)?.aviso === 'confira' ? i + 1 : 0).filter(Boolean), marca = pend.join() + Object.keys(S.fotosUsadas || {}).length;
+  if (!pend.length || window._fotoLembrada === marca) return true;
+  return new Promise(resolve => {
+    let vai = false;
+    const m = _janela('Foto com uso a confirmar', `<p>${pend.length === 1 ? `O card ${pend[0]} usa uma foto` : `Os cards ${pend.join(', ')} usam fotos`} de uma página da pesquisa. Confirme se você tem a liberação antes de publicar.</p><p class="gf-termo">${MIDIA_TERMO}</p><div class="cf-acts"><button type="button" class="on" id="gf-exp">Exportar assim mesmo</button><button type="button" data-fechar>Voltar</button></div>`);
+    m.aoFechar = () => resolve(vai);
+    m.querySelector('#gf-exp').onclick = () => { vai = true; window._fotoLembrada = marca; m.fechar(); };
+  });
+}
+function verFotosFontes() {
+  if (typeof _isMobile === 'function' && _isMobile()) _mobEdClose();
+  if (!S.midias) buscarMidias();
+  setTimeout(() => document.getElementById('galeria-fontes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+}
+
 // ── FONTE NO RODAPÉ ──
 // Uma linha bem pequena embaixo do card: card.fonte = { visible, text }. Com a caixa de notícia ligada não aparece (ela já mostra a fonte).
 // O texto que a própria pessoa enviou não é fonte para quem lê: só vale o veículo ou a origem de verdade
@@ -8777,7 +8970,11 @@ function _fonteTexto(card) {
   const t = ((card?.fonte ? (card.fonte.visible ? card.fonte.text : '') : (_vizOn(card) ? card.viz.fonte : '')) || '').trim();
   return _RE_MATERIAL.test(t) ? '' : t;
 }
-function _fonteOn(card) { return !!_fonteTexto(card) && !card.cta?.visible && !(card.avatar?.visible && card.avatar.placement === 'bottom') && !_evidenceOn(card); }
+function _rodapeTexto(card) {
+  const f = _fonteTexto(card), foto = _fotoUsada(card);
+  return [f ? 'Fonte: ' + f : '', foto && !foto.semCredito ? 'Foto: ' + foto.credito : ''].filter(Boolean).join(' · ');
+}
+function _fonteOn(card) { return !!_rodapeTexto(card) && !card.cta?.visible && !(card.avatar?.visible && card.avatar.placement === 'bottom') && !_evidenceOn(card); }
 function _fonteDasProvas(ids) {
   const nomes = (ids || []).map(id => _provasList().find(p => p.id === id)).filter(p => p && p.uso !== 'fora').map(_vizFonte).filter(Boolean);
   return [...new Set(nomes)].slice(0, 2).join(' · ');
@@ -8786,7 +8983,7 @@ function _fonteLayout(card) {
   const ctx = (_fonteLayout._c || (_fonteLayout._c = document.createElement('canvas'))).getContext('2d');
   const rodape = (card.footer ? card.footer.visible : card.pageNum?.visible) && (card.footer?.template || 'numeric') !== 'none';
   const font = card.body.fontFamily || "'Roboto', sans-serif", max = 320 - 2 * _padX(card), k = _hexRgb(_inkFor(_bodyBg(card)));
-  let texto = 'Fonte: ' + _fonteTexto(card), fs = 6.8;
+  let texto = _rodapeTexto(card), fs = 6.8;
   const larg = t => { ctx.font = `400 ${fs}px ${font}`; return ctx.measureText(t).width; };
   while (fs > 5.6 && larg(texto) > max) fs -= 0.1;
   if (larg(texto) > max) { while (texto.length > 12 && larg(texto + '…') > max) texto = texto.slice(0, -1); texto = texto.trimEnd() + '…'; }
@@ -8800,6 +8997,26 @@ function _drawFonte(ctx, card, SC) {
   const L = _fonteLayout(card);
   ctx.save(); ctx.font = `400 ${L.fs * SC}px ${L.font}`; ctx.fillStyle = L.cor; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText(L.texto, L.x * SC, (L.base - L.fs * 0.14) * SC); ctx.restore();
+}
+// Rodapé ocupado (capa com avatar, card final): o crédito da foto sobe pela lateral direita, como em jornal
+const _creditoLateral = card => { const f = _fotoUsada(card); return f && !f.semCredito && !_fonteOn(card) ? 'Foto: ' + f.credito : ''; };
+function _lateralLayout(card) {
+  const ctx = (_fonteLayout._c || (_fonteLayout._c = document.createElement('canvas'))).getContext('2d');
+  const font = card.body.fontFamily || "'Roboto', sans-serif", fs = 6.2, k = _hexRgb(_inkFor(_bodyBg(card))), cheia = !card.bg.boxMode;
+  let texto = _creditoLateral(card); ctx.font = `400 ${fs}px ${font}`;
+  if (ctx.measureText(texto).width > 200) { while (texto.length > 12 && ctx.measureText(texto + '…').width > 200) texto = texto.slice(0, -1); texto = texto.trimEnd() + '…'; }
+  return { texto, fs, font, x: 311, y: 384, cor: `rgba(${k[0]},${k[1]},${k[2]},0.78)`, sombra: cheia ? 'rgba(0,0,0,0.65)' : '' };
+}
+function _lateralHtml(card) {
+  const L = _lateralLayout(card);
+  return `<div data-credito style="position:absolute;left:${L.x}px;top:${L.y - L.fs}px;transform-origin:0 100%;transform:rotate(-90deg);font:400 ${L.fs}px/${L.fs}px ${L.font.replace(/"/g, "'")};color:${L.cor};${L.sombra ? `text-shadow:0 0 2px ${L.sombra};` : ''}white-space:nowrap;z-index:6;pointer-events:none;">${_escHtml(L.texto)}</div>`;
+}
+function _drawLateral(ctx, card, SC) {
+  const L = _lateralLayout(card);
+  ctx.save(); ctx.translate(L.x * SC, L.y * SC); ctx.rotate(-Math.PI / 2);
+  ctx.font = `400 ${L.fs * SC}px ${L.font}`; ctx.fillStyle = L.cor; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  if (L.sombra) { ctx.shadowColor = L.sombra; ctx.shadowBlur = 2 * SC; }
+  ctx.fillText(L.texto, 0, -L.fs * 0.14 * SC); ctx.restore();
 }
 function _refazTexto(card) { fitCardText(card); _layoutBoxText(card); }
 function toggleFonte(idx) {
@@ -8824,11 +9041,13 @@ function tirarCaixaNoticia(idx) {
   _ensureContrast(c); fitCardText(c);
   refreshCard(idx); renderCardSidebar();
 }
+function toggleCreditoFoto(idx) { const c = S.cards[idx], f = _fotoUsada(c); if (!f) return; f.semCredito = !f.semCredito; _refazTexto(c); refreshCard(idx); renderCardSidebar(); }
 function _fontePainel(card, idx, toggle) {
+  const foto = _fotoUsada(card);
   const on = card.fonte ? card.fonte.visible : !!_fonteTexto(card);
   const txt = card.fonte ? card.fonte.text : _fonteTexto(card);
-  return `<div style="display:flex;flex-direction:column;gap:8px;">${toggle('Mostrar no rodapé do card', on, `toggleFonte(${idx})`)}
-    ${on ? `<input aria-label="Fonte do card" value="${_escHtml(txt || '').replace(/"/g, '&quot;')}" oninput="setFonteTexto(${idx},this.value)" placeholder="Veículo, data"
+  return `<div style="display:flex;flex-direction:column;gap:8px;">${foto ? toggle(`Crédito da foto: ${_escHtml(foto.credito)}`, !foto.semCredito, `toggleCreditoFoto(${idx})`) : ''}${foto && (card.cta?.visible || card.layout === 'cover') ? '' : toggle(foto ? 'Fonte do dado' : 'Mostrar no rodapé do card', on, `toggleFonte(${idx})`)}
+    ${on && !(foto && (card.cta?.visible || card.layout === 'cover')) ? `<input aria-label="Fonte do card" value="${_escHtml(txt || '').replace(/"/g, '&quot;')}" oninput="setFonteTexto(${idx},this.value)" placeholder="Veículo, data"
       style="width:100%;padding:7px 9px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink);font-size:0.8rem;font-family:'Roboto',sans-serif;"/>` : ''}</div>`;
 }
 // Linha "Fontes: ..." no fim da descrição: entra sozinha e a pessoa pode tirar
@@ -8837,18 +9056,27 @@ function _linhaFontes() {
   const ids = new Set((S.cards || []).flatMap(c => [...(c.provas || []), _evidenceOn(c) ? c.evidence.provaId : '', _vizOn(c) ? c.viz.provaId : '']).filter(Boolean));
   const usadas = todas.filter(p => ids.has(p.id));
   const nomes = (usadas.length ? usadas : todas).map(p => _nomeFonte(p).replace(/\s*\([^)]*\)/g, '').split(',')[0].trim()).filter(Boolean);
-  return nomes.length ? 'Fontes: ' + [...new Set(nomes)].slice(0, 6).join(', ') : '';
+  const fotos = [...new Set((S.cards || []).map(c => _fotoUsada(c)?.credito).filter(Boolean))].slice(0, 6);
+  return [nomes.length ? 'Fontes: ' + [...new Set(nomes)].slice(0, 6).join(', ') : '', fotos.length ? 'Fotos: ' + fotos.join(', ') : ''].filter(Boolean).join(' · ');
 }
-const _RE_FONTES = /\n*^Fontes: [^\n]*$/m;
+const _RE_FONTES = /\n*^(?:Fontes|Fotos): [^\n]*$/m;
 function _botaoFontesDesc() {
   const b = document.getElementById('btn-fontes-desc'); if (!b) return;
   const tem = _RE_FONTES.test(S.postDescricao || '');
   b.style.display = tem || (S.postDescricao && _linhaFontes()) ? '' : 'none';
   b.textContent = tem ? 'Tirar fontes' : 'Incluir fontes';
 }
+// Foto nova ou trocada: a linha acompanha, a não ser que a pessoa tenha tirado as fontes
+function _fontesNaDescricao() {
+  const d = S.postDescricao || ''; if (!d || S.semFontesDesc) return;
+  if (_RE_FONTES.test(d)) S.postDescricao = d.replace(_RE_FONTES, '').trim();
+  if (_linhaFontes()) alternarFontesDesc();
+  else { const el = document.getElementById('post-descricao'); if (el) el.textContent = S.postDescricao; _botaoFontesDesc(); }
+}
 function alternarFontesDesc() {
   const d = S.postDescricao || '', cred = (S.roteiro?.credito || '').trim();
-  if (_RE_FONTES.test(d)) S.postDescricao = d.replace(_RE_FONTES, '').trim();
+  S.semFontesDesc = _RE_FONTES.test(d);
+  if (S.semFontesDesc) S.postDescricao = d.replace(_RE_FONTES, '').trim();
   else {
     const base = cred && d.endsWith(cred) ? d.slice(0, -cred.length).trim() : d;
     S.postDescricao = _montarDescricao([base, _linhaFontes()].filter(Boolean).join('\n\n'), cred);
@@ -9402,6 +9630,7 @@ function renderCardHtml(card, idx, total) {
 
   // Layer: footer — position handled inside brandFooterHtml (incl. swap)
   if (_fonteOn(card)) layers += _fonteHtml(card);
+  if (_creditoLateral(card)) layers += _lateralHtml(card);
   if (card.footer ? card.footer.visible : card.pageNum?.visible) {
     const _fMode = card.footer?.colorMode || card.pageNum?.colorMode || 'auto';
     const _fDark = _fMode==='light' ? true : _fMode==='dark' ? false : cardBgIsDark(card);
@@ -10117,7 +10346,7 @@ function _mobRenderSheet(P) {
     ess = hasImg ? `${seg([[false, 'Trocar foto', `triggerBgImageUpload(${idx})`], [false, 'Remover', `clearBgImage(${idx});renderCardSidebar()`, 'danger']])}
       <div>${lbl('Como a foto aparece')}${seg([[!card.bg.boxMode, 'Foto inteira', `setCardBgBoxMode(${idx},false)`], [!!card.bg.boxMode, 'Em box', `setCardBgBoxMode(${idx},true)`]])}</div>
       ${card.bg.boxMode ? P.slider('Altura do box', card.bg.boxH != null ? card.bg.boxH : 42, 20, 80, 1, `(v)=>_mobSetBoxH(${idx},v)`) : ''}`
-      : `${seg([[true, '+ Adicionar foto', `triggerBgImageUpload(${idx})`]])}
+      : `${seg([[true, '+ Adicionar foto', `triggerBgImageUpload(${idx})`], ...(_midiaFontes().length ? [[false, 'Fotos das fontes', `verFotosFontes()`]] : [])])}
       <div class="me-hint">A foto entra no card sem apagar o texto. Dá para trocar ou remover depois.</div>`;
     more = P.batchUploadBtn + X.bg;
   } else if (tool === 'fundo') {
@@ -10193,7 +10422,7 @@ function _mobMoveCard(idx, d) {
 
 // Exportar no celular: gera os PNGs e abre o menu de compartilhar (salvar na galeria, Instagram)
 async function _mobExport() {
-  if (!(await _confirmPhotoPlaceholders())) return;
+  if (!(await _antesDeExportar())) return;
   const ed = document.getElementById('mob-editor');
   if (!ed) return;
   const modal = document.createElement('div');
@@ -10636,6 +10865,7 @@ function renderCardSidebar() {
           ${slider('↕ Posição Y', card.bg.imageY||0, -400, 400, 4, `(v)=>setCardImgY(${idx},v)`)}
           ${slider('🔍 Zoom %', Math.round((card.bg.imageScale||1)*100), 50, 300, 5, `(v)=>setCardImgScale(${idx},v/100)`)}
         `}` : `
+        ${_midiaFontes().length ? `<button onclick="verFotosFontes()" style="width:100%;padding:9px;margin-bottom:8px;border-radius:8px;border:1.5px solid var(--border);background:transparent;cursor:pointer;color:var(--ink2);font-size:0.78rem;">Ver fotos das fontes</button>` : ''}
         <button onclick="triggerBgImageUpload(${idx})" style="width:100%;padding:10px;border-radius:8px;border:1.5px dashed var(--border);background:transparent;cursor:pointer;color:var(--muted);font-size:0.78rem;">
           + Adicionar imagem
         </button>`}
@@ -10923,7 +11153,7 @@ function renderCardSidebar() {
       >${_escHtml(ev?.[field] || '')}</textarea></div>`;
   const pvEv = ev?.provaId ? _provasList().find(p => p.id === ev.provaId) : null;
   const vizSection = card.bg.type === 'video' ? '' : section('viz', '', 'Visual do dado', _vizPainel(card, idx), card.vizSug && _vizModo(card) === 'sem' ? 'sugestão' : '');
-  const fonteSection = card.cta?.visible || card.layout === 'cover' || _evidenceOn(card) ? '' : section('fonte', '', 'Fonte', _fontePainel(card, idx, toggle));
+  const fonteSection = ((card.cta?.visible || card.layout === 'cover') && !_fotoUsada(card)) || _evidenceOn(card) ? '' : section('fonte', '', 'Fonte', _fontePainel(card, idx, toggle));
   const evidenceSection = (ev && ev.visible && !_vizOn(card)) ? section('evidence', '', 'Caixa de notícia', `
     <div style="display:flex;flex-direction:column;gap:8px;">
       <button onclick="tirarCaixaNoticia(${idx})" style="padding:8px;border-radius:6px;border:1.5px solid var(--border);background:transparent;cursor:pointer;font-size:0.75rem;color:var(--ink2);">Tirar a caixa e deixar só a fonte no rodapé</button>
@@ -12165,6 +12395,7 @@ function clearBgImage(idx) {
   if (vizModo) _vizTirar(S.cards[idx]);
   const pb = S.cards[idx].bg.photoBox;
   S.cards[idx].bg.imageSrc = null;
+  if (/Fotos: /.test(S.postDescricao || '')) _fontesNaDescricao();
   S.cards[idx].bg.imageMime = null;
   S.cards[idx].bg.type = 'solid';
   if (pb) {
@@ -12222,12 +12453,14 @@ function applyImageFileToCardBg(idx, file) {
           S.cards[idx].bg.boxImgX     = 0;
           S.cards[idx].bg.boxImgY     = 0;
           _photoIntoBox(S.cards[idx]);
+          if (/Fotos: /.test(S.postDescricao || '')) _fontesNaDescricao();   // a foto creditada pode ter saído
           if (!S.cards[idx].bg.boxMode) {
             S.cards[idx].bg.photoLum = _photoLum(cvs, S.cards[idx].textAnchor);
             _shadeFullPhoto(S.cards[idx]);
           }
           refreshCard(idx);
           saveImagesToStorage(activeSessionId || 'current');
+          resolve(true);
         } catch(e) {
           console.warn('Canvas error for card', idx, e);
         }
@@ -12313,6 +12546,7 @@ function triggerBgVideoUpload(idx) {
     if (S.cards[idx].viz) _vizTirar(S.cards[idx]);
     S.cards[idx].bg.type        = 'video';
     S.cards[idx].bg.videoSrc    = objectUrl;
+    if (/Fotos: /.test(S.postDescricao || '')) _fontesNaDescricao();
     S.cards[idx].bg.videoBlobKey = blobKey;
     S.cards[idx].bg.imageScale  = 1;
     S.cards[idx].bg.imageX = 0; S.cards[idx].bg.imageY = 0;
@@ -13645,7 +13879,7 @@ function _isMobile() {
 // ── Single-image export (mobile-friendly — no ZIP) ──
 // Triggers sequential download of each card as individual PNG
 async function exportAllCardsSingle() {
-  if (!(await _confirmPhotoPlaceholders())) return;
+  if (!(await _antesDeExportar())) return;
   const btn = document.getElementById('export-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Exportando...'; }
   const semAnim = [];
@@ -13677,7 +13911,7 @@ async function exportAllCardsSingle() {
 
 async function exportAllCards() {
   if (!S.cards.length) return;
-  if (!(await _confirmPhotoPlaceholders())) return;
+  if (!(await _antesDeExportar())) return;
   const btn = document.getElementById('export-btn');
   if (btn) btn.disabled = true;
 
@@ -14235,6 +14469,7 @@ async function exportCardToCanvas(card, idx, _overrideW, _overrideH) {
     }
   }
   if (_fonteOn(card)) _drawFonte(ctx, card, SC);
+  if (_creditoLateral(card)) _drawLateral(ctx, card, SC);
   const _footerVisible = card.footer ? card.footer.visible : card.pageNum?.visible;
   const _footerTemplate = card.footer?.template || 'numeric';
   if (_footerVisible && _footerTemplate !== 'none') {
@@ -15980,6 +16215,7 @@ function getSessionSnapshot() {
     }),
     renderAnalysis: S.renderAnalysis,
     sources: S.sources,
+    midias: S.midias || null, fotosUsadas: S.fotosUsadas || {}, semFontesDesc: !!S.semFontesDesc,
     postDescricao: S.postDescricao || '',
     postComentario: S.postComentario || '',
     imageGuide: S.imageGuide || null,
@@ -17173,6 +17409,7 @@ function restoreSnap(snap, sessionId) {
     cards: (snap.cards || snap.renderCards || []).map(migrateCard),
     renderAnalysis: snap.renderAnalysis || null,
     sources: snap.sources || [],
+    midias: snap.midias || null, fotosUsadas: snap.fotosUsadas || {}, semFontesDesc: !!snap.semFontesDesc,
     postDescricao: snap.postDescricao || '',
     postComentario: snap.postComentario || '',
     imageGuide: snap.imageGuide || null,
