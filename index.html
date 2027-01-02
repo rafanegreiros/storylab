@@ -1019,6 +1019,22 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .olhares-body { padding: 18px 20px 20px; }
 .olhares-nota { font-size: 0.75rem; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
 .olhares-body textarea + .olhares-nota { margin: 6px 0 0; }
+.cf-card { margin-bottom: 16px; }
+.cf-item { padding: 12px 0; border-top: 1px solid var(--border); font-size: 0.84rem; line-height: 1.5; color: var(--ink); }
+.cf-item a { font-size: 0.74rem; color: var(--accent); text-decoration: none; }
+.cf-pill { display: inline-block; font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 20px; margin-bottom: 6px; background: var(--surface2); color: var(--ink2); }
+.cf-pill.ok { background: rgba(22,128,60,0.12); color: #15803d; }
+.cf-pill.duvida { background: rgba(180,83,9,0.12); color: #b45309; }
+.cf-pill.ruim { background: rgba(200,30,30,0.11); color: #c81e1e; }
+[data-theme="dark"] .cf-pill.ok { color: #6ee7a0; } [data-theme="dark"] .cf-pill.duvida { color: #fbbf6b; } [data-theme="dark"] .cf-pill.ruim { color: #ff9a9a; }
+.cf-fora { text-decoration: line-through; opacity: 0.6; }
+.cf-diz { margin-top: 4px; } .cf-diz span { color: var(--muted); }
+.cf-acts, .cf-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cf-acts button, .cf-form button { padding: 6px 11px; border-radius: 20px; border: 1.5px solid var(--border); background: transparent; color: var(--ink2); font-size: 0.74rem; cursor: pointer; }
+.cf-acts button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.cf-form input { flex: 1 1 180px; min-width: 0; padding: 7px 10px; border-radius: 6px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--ink); font-size: 0.8rem; }
+.cf-resto { border-top: 1px solid var(--border); padding-top: 10px; } .cf-resto summary { cursor: pointer; font-size: 0.78rem; color: var(--ink2); }
+@media (max-width: 767px) { .cf-acts button, .cf-form button { min-height: 40px; } .cf-form input { font-size: 16px; } }
 .olhares-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .olhar-opt { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .olhar-opt:hover { border-color: var(--accent); }
@@ -4635,7 +4651,7 @@ function initSidebar() {
           <div class="fonte-opt ${S.fonteMode==='fiel'?'active':''}" onclick="setFonteMode('fiel',this)">
             <div class="fo-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
             <div class="fo-label">Baseado no insumo</div>
-            <div class="fo-sub">Evidências do material enviado</div>
+            <div class="fo-sub">Seu texto conduz e os fatos são conferidos</div>
           </div>
           <div class="fonte-opt ${S.fonteMode==='enriquecer'?'active':''}" onclick="setFonteMode('enriquecer',this)">
             <div class="fo-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>
@@ -5505,7 +5521,7 @@ const _insumoAtual = () => S.insumoFinal || S.insumo || '';
 const _hlMarca = h => h ? [h.num, h.l1, h.l2] : null;
 function _genKey(etapa) {
   if (etapa === 'espinha') return JSON.stringify([S.triagem, _insumoAtual(), S.tom]);
-  if (etapa === 'headlines') return JSON.stringify([S.triagem, _insumoAtual(), S.tom, _olharAtual(), (S.espinha?.meuOlhar || '').trim()]);
+  if (etapa === 'headlines') return JSON.stringify([S.triagem, _insumoAtual(), S.tom, _olharAtual(), (S.espinha?.meuOlhar || '').trim(), ...(_regraConferencia() ? [_regraConferencia()] : [])]);
   if (etapa === 'roteiro') return JSON.stringify([S.espinha, _hlMarca(S.selectedHeadline), S.triagem, S.triagemDeep, S.profundidade, S.tom]);
 }
 function _markGen(etapa) { S.genKeys = { ...(S.genKeys || {}), [etapa]: _genKey(etapa) }; }
@@ -5571,7 +5587,7 @@ FATOS PESQUISADOS:
 ${fatos || 'nenhum: use só o material'}
 OUTROS FATOS JÁ LEVANTADOS: ${(t.evidencias || []).join(' | ').slice(0, 1500) || 'nenhum'}
 MATERIAL DO AUTOR (trecho): "${_insumoAtual().substring(0, 800)}"
-
+${_regraConferencia()}
 ${olhar}
 ${e.cuidado ? `Cuidado com o assunto: ${e.cuidado}\n` : ''}${_regrasMarca()}
 
@@ -5605,7 +5621,7 @@ FATOS (a única verdade disponível; sua memória não é fonte):
 ${_provasList().filter(p => p.uso !== 'fora').map(p => `- ${p.dado}`).join('\n')}
 ${(t.evidencias || []).map(x => `- ${x}`).join('\n').slice(0, 1500)}
 - Material do autor: "${_insumoAtual().substring(0, 800)}"
-OLHAR DA HISTÓRIA: ${meu ? `"${meu.slice(0, 800)}" (relato e opinião de quem assina: vale como dele, não como fato sobre a pessoa da notícia)` : o ? `${o.nome}. ${o.fato}` : t.friccao_central || ''}
+${_regraConferencia()}OLHAR DA HISTÓRIA: ${meu ? `"${meu.slice(0, 800)}" (relato e opinião de quem assina: vale como dele, não como fato sobre a pessoa da notícia)` : o ? `${o.nome}. ${o.fato}` : t.friccao_central || ''}
 ${o && !meu ? `Pergunta guardada para o final: ${o.pergunta}\n` : ''}
 CAPAS:
 ${capas.map((h, i) => `${i + 1}. ${h.l1} / ${h.l2}`).join('\n')}
@@ -5699,14 +5715,22 @@ async function runEspinha() {
   try {
     // ── Etapa 1: os fatos. A pesquisa vem antes de qualquer conclusão ──
     const soInsumo = S.fonteMode === 'fiel';
+    const total = soInsumo ? 3 : 2;
     startStepLoading(soInsumo
-      ? { etapa: 1, total: 2, label: 'Separando os fatos do seu material', modo: 'estrutura', estSeg: 10 }
-      : { etapa: 1, total: 2, label: 'Pesquisando os fatos', modo: 'busca', estSeg: 28 });
+      ? { etapa: 1, total, label: 'Separando os fatos do seu texto', modo: 'estrutura', estSeg: 8 }
+      : { etapa: 1, total, label: 'Pesquisando os fatos', modo: 'busca', estSeg: 28 });
     const historia = `entender o que aconteceu e o que ainda se discute em "${_plainText(t.tema_central)}"`;
     // Provas com resposta fora do formato: tenta de novo uma vez; se falhar, segue sem provas
     // (antes a espinha inteira travava com "Resposta inválida da IA"; as provas podem ser buscadas no Roteiro)
+    const junto = _confereJunto() ? _conferirInsumo(t.tema_central).catch(e => { console.warn('Conferência do texto falhou:', e.message); return null; }) : null;
+    let conferencia = null, reforco = null;
     const _pedirProvas = async () => soInsumo
-      ? extractJSON(await callClaude(_promptProvasInsumo(t.tema_central, historia, 4), 2000))
+      ? (conferencia = await _conferirInsumo(t.tema_central, async fatos => {
+          // Ao mesmo tempo, procura o que dá peso ao texto (texto só de reflexão não chega aqui)
+          reforco = callClaudeWithSearch(_promptProvas(t.tema_central, historia, 2, _extraReforco(fatos)), 2000).then(x => extractJSON(x).provas || []).catch(e => { console.warn('Reforço falhou:', e.message); return []; });
+          await finishStepLoading();
+          startStepLoading({ etapa: 2, total, label: 'Conferindo os fatos na web', modo: 'busca', estSeg: 25 });
+        }), { provas: conferencia.map(_provaDoFato).filter(Boolean) })
       : extractJSON(await callClaudeWithSearch(_promptProvas(t.tema_central, historia, 4, `${FATOS_PRIMEIRO}${_fatosDaMarca()}${_hojePrompt()}\n`), 2600));
     let provasData;
     try { provasData = await _pedirProvas(); }
@@ -5718,14 +5742,19 @@ async function runEspinha() {
         if (n) { n.textContent = 'Não consegui trazer provas agora. Dá para buscar no Roteiro.'; n.classList.add('show'); setTimeout(() => n.classList.remove('show'), 6000); }
       }
     }
+    if (reforco) provasData.provas = [...(provasData.provas || []), ...(await reforco).slice(0, 2)];
+    if (junto) {
+      conferencia = await junto;
+      if (conferencia) provasData.provas = [...(provasData.provas || []), ...conferencia.map(_provaDoFato).filter(Boolean)];
+    }
     await finishStepLoading();
     const provas = _normProvas((provasData.provas || [])
       .filter(p => !_fonteBlog(p.fonte_url, p.fonte_veiculo) && !/wikip[ée]dia/i.test(`${p.fonte_url} ${p.fonte_veiculo}`))
       .map(p => ({ ...p, origem: String(p.origem || '').replace(/\s*\([^)]*\)/g, '').trim() })));
 
     // ── Etapa 2: os olhares que esses fatos sustentam, cada um com a sua ordem de contar ──
-    startStepLoading({ etapa: 2, total: 2, label: 'Procurando os olhares da história', modo: 'estrutura', estSeg: 22 });
-    const estrutura = await _pedirJSON(() => callClaude(_promptOlhares(t, provas), 3200));
+    startStepLoading({ etapa: total, total, label: 'Procurando os olhares da história', modo: 'estrutura', estSeg: 22 });
+    const estrutura = await _pedirJSON(() => callClaude(_promptOlhares(t, provas, conferencia), 3200));
     const olhares = _limparOlhares(estrutura.olhares);
     if (!olhares.length) throw new Error('Não consegui montar os olhares desta história. Tente de novo.');
     await finishStepLoading();
@@ -5735,6 +5764,7 @@ async function runEspinha() {
       mecanismo: estrutura.mecanismo || '',
       prova: provas.map(p => p.dado),
       provasFontes: provas,
+      ...(conferencia ? { conferencia } : {}),
       aplicacao: olhares[0].aplicacao,
       direcao: olhares[0].direcao,
       cuidado: String(estrutura.cuidado || '').trim(),
@@ -5751,7 +5781,6 @@ async function runEspinha() {
 }
 
 // ── Provas: busca global, citação em português, dado que fecha a manchete ──
-// "Baseado no insumo": as provas saem só do material que a pessoa enviou (texto, link lido ou imagem transcrita)
 // Sem a data, a IA tratava como futuro o que já passou
 const _hojePrompt = () => `HOJE É ${new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}. Previsão com data que já passou não é futuro: escreva "a previsão era..." ou deixe fora. Se as fontes dão datas ou números diferentes para a mesma coisa, use a informação mais recente e diga de quando ela é.`;
 // ── OLHARES: os fatos são os mesmos, o olhar é de quem cria (guia em Estrategia/estudo-mesmos-fatos-varios-olhares.md) ──
@@ -5786,7 +5815,7 @@ A MARCA DECIDE DE ONDE SE OLHA E ATÉ ONDE SE VAI. Os fatos continuam os mesmos.
 - "distante": true SÓ quando nenhum olhar passou no TESTE, ou quando o tema entra em algo que a marca diz que não fala. O assunto pode ser de outra área e ainda assim combinar: se há 1 ligação natural, é false. "encaixe": só quando distante for true, 1 frase simples dizendo por quê; senão, "".
 ` : '';
 }
-function _promptOlhares(t, provas) {
+function _promptOlhares(t, provas, conferencia) {
   const fatos = provas.map(p => `${p.id}) ${p.dado} (${p.origem || p.fonte_veiculo || 'sem fonte'})`).join('\n');
   return `Você é um editor curioso. A pesquisa já foi feita. Leia os fatos e descubra o que ELES têm a dizer. Não parta de uma lição pronta.
 ${_hojePrompt()}
@@ -5797,7 +5826,7 @@ FATOS PESQUISADOS:
 ${fatos || 'nenhum: use só o material abaixo'}
 OUTROS FATOS JÁ LEVANTADOS: ${(t.evidencias || []).join(' | ')}
 MATERIAL DO AUTOR: "${(S.insumoFinal || S.insumo || '').substring(0, 2500)}"
-${_regraMarcaOlhar()}
+${_regraConferencia(conferencia)}${_regraMarcaOlhar()}
 ANTES DE ESCREVER, responda para você, sobre ESTE assunto:
 - O que aconteceu, e o que ainda não se sabe?
 - Quem discorda de quem? Os dois lados estão aqui?
@@ -5872,28 +5901,183 @@ function _olharesHtml(e) {
     </div>`;
 }
 
-function _promptProvasInsumo(tema, argumento, qtd) {
-  const insumo = (S.insumoFinal || S.insumo || '').substring(0, 6000);
-  const link = S.isUrl ? (S.sources || [])[0] : null;
-  return `Você separa provas para um carrossel editorial. Use SOMENTE o MATERIAL abaixo, enviado pelo autor. NÃO pesquise nem acrescente nada de fora.
+// ── CONFERÊNCIA DO INSUMO ──
+// O texto da pessoa manda no assunto e no ângulo; o que ele afirma como FATO é conferido na web.
+// Opinião, reflexão e experiência própria seguem sem fonte. Cada fato: { id, afirmacao, tipo, status, uso, dado, fonte_* }
+// status: ok | nao (sem fonte) | diverge | link (a própria matéria enviada é a fonte) | erro | proprio
+// uso: usar | fonte (vale o dado da fonte) | manter (como a pessoa escreveu) | tirar
+const _fatosConf = () => S.espinha?.conferencia || [];
+function _promptFatosInsumo(tema) {
+  return `Separe o que é FATO VERIFICÁVEL do que é opinião no texto abaixo. NÃO pesquise, não corrija e não acrescente nada.
 
 Tema: ${tema}
-Argumento central: ${argumento}
+TEXTO:
+"""${_insumoAtual().substring(0, 6000)}"""
 
-MATERIAL:
-"""${insumo}"""
+- "fato": afirmação sobre o mundo que outra pessoa poderia conferir e que pode estar errada: número, data, pesquisa, acontecimento, o que uma empresa, lei ou pessoa conhecida fez ou disse, promessa de saúde, dinheiro ou ciência ("meditar reduz a ansiedade em 30%").
+- "proprio": número ou acontecimento da vida ou do trabalho de quem escreveu ("atendi 200 clientes", "abri minha loja em 2019"). Só a própria pessoa sabe.
+- NÃO liste opinião, reflexão, conselho, metáfora, mensagem de incentivo nem o que todo mundo já sabe. Texto só de reflexão devolve lista vazia.
+Traga no máximo 6, os que mais pesam na história, sem repetir. Uma afirmação por item: se a frase traz dois dados que podem ser conferidos separados, separe.
 
-Encontre até ${qtd} provas DENTRO do material: números, dados, fatos, nomes, datas ou frases de alguém citado que sustentem o argumento. Se o material não tiver dado verificável, traga menos (ou nenhuma). Nunca invente nem arredonde.
-Para cada prova:
-- "manchete_pt": o ponto em forma de manchete curta, fiel ao material
-- "dado": o dado ou fato, em 1 frase (máx. 22 palavras), como está no material
-- "origem": ${link ? `"${(link.veiculo || link.titulo || 'Matéria enviada').replace(/"/g, '')}"` : '"Seu material"'} (ou quem o material cita como autor do dado, em até 6 palavras)
-- "sustenta": que ponto do argumento ela reforça (até 12 palavras)
+Para cada um:
+- "afirmacao": o que o texto afirma, em 1 frase que se entende sozinha (com o nome de quem ou do que se trata), máx. 25 palavras, sem mudar números
+- "tipo": "fato" ou "proprio"
+- "manchete_pt": o ponto em forma de manchete curta
 - "ponto": o mesmo em 2 a 4 palavras
-- "card": true nas até 2 mais fortes, de pontos diferentes
+Responda SOMENTE com JSON: {"itens":[{"afirmacao":"","tipo":"fato","manchete_pt":"","ponto":""}]}`;
+}
+function _promptConferirFatos(itens) {
+  const link = S.isUrl ? (S.sources || [])[0] : null;
+  return `Você confere fatos antes de uma publicação. Use web_search para cada afirmação abaixo. Não suponha: sua memória não é fonte.
+${_hojePrompt()}
 
-Retorne APENAS este JSON (sem markdown):
-{"provas":[{"manchete_pt":"","dado":"","origem":"","sustenta":"","ponto":"","card":false,"fonte_titulo":"${link ? (link.titulo || '').replace(/"/g, '') : ''}","fonte_veiculo":"${link ? (link.veiculo || '').replace(/"/g, '') : 'Material enviado'}","fonte_url":"${link ? (link.url || '') : ''}","fonte_data":"","idioma":"pt"}]}`;
+AFIRMAÇÕES:
+${itens.map(c => `${c.id}) ${c.afirmacao}`).join('\n')}
+${link?.url ? `Elas saíram desta página, que NÃO conta como confirmação: ${link.url}\n` : ''}
+FONTE QUE VALE: a origem do dado (estudo, órgão, a própria empresa do caso) ou veículo de referência com redação própria. NÃO vale: Wikipédia, blog, agência, página de "estatísticas", rede social, site que vende o serviço do tema.${_fontesConfiancaPrompt()}
+
+Para cada afirmação, "resultado":
+- "confirma": uma fonte que vale diz a mesma coisa, com o mesmo número e a mesma data (arredondamento próximo serve). Afirmação certa mas incompleta também é "confirma": o "dado" traz a versão completa da fonte
+- "diverge": uma fonte que vale fala exatamente da mesma coisa e traz número, data ou fato que torna a afirmação errada
+- "nao_achei": não há fonte que vale, ou ela fala só do assunto em geral. Na dúvida, use este.
+"dado": só em confirma e diverge. O que a FONTE diz, em 1 frase em português (máx. 22 palavras), com os números dela. Só o que apareceu na busca e responde à afirmação: não complete com datas, cargos ou detalhes que você já sabia.
+"diferenca": só em diverge. Em até 15 palavras simples, o que não bate.
+
+Responda SOMENTE com JSON, um item por afirmação:
+{"itens":[{"id":"${itens[0].id}","resultado":"confirma","dado":"","diferenca":"","origem":"instituição ou veículo, até 6 palavras","fonte_titulo":"","fonte_veiculo":"","fonte_url":"url exata da busca","fonte_data":"mês e ano, se houver","idioma":"pt"}]}`;
+}
+const _hostDe = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+// Junta a resposta ao fato. Sem link de verdade, fonte fraca ou número que a fonte não traz: não vale como confirmação
+function _aplicarVeredito(c, v) {
+  const link = S.isUrl ? (S.sources || [])[0] : null;
+  const limpo = { id: c.id, afirmacao: c.afirmacao, tipo: c.tipo, manchete_pt: c.manchete_pt, ponto: c.ponto };
+  const host = _hostDe(v?.fonte_url), dado = String(v?.dado || '').trim();
+  const vale = !!host && /^https?:/i.test(v.fonte_url) && !!dado && !_fonteBlog(v.fonte_url, v.fonte_veiculo) && !/wikip[ée]dia/i.test(`${v.fonte_url} ${v.fonte_veiculo}`) && host !== _hostDe(link?.url);
+  let st = !v ? 'erro' : vale && v.resultado === 'confirma' ? 'ok' : vale && v.resultado === 'diverge' ? 'diverge' : 'nao';
+  const nums = _numsDe(c.afirmacao), nf = new Set(_numsDe(dado));
+  if (st === 'ok' && nums.length && !nums.some(n => nf.has(n))) st = 'nao';
+  if (st === 'nao' && link?.url && !_fonteBlog(link.url, link.veiculo)) st = 'link';
+  if (st === 'ok' || st === 'diverge') Object.assign(limpo, { dado, diferenca: st === 'diverge' ? String(v.diferenca || '').trim() : '',
+    origem: String(v.origem || v.fonte_veiculo || '').replace(/\s*\([^)]*\)/g, '').trim(), fonte_titulo: v.fonte_titulo || '', fonte_veiculo: v.fonte_veiculo || host, fonte_url: v.fonte_url, fonte_data: v.fonte_data || '', idioma: v.idioma || 'pt' });
+  if (st === 'link') Object.assign(limpo, { dado: c.afirmacao, origem: link.veiculo || _hostDe(link.url), fonte_titulo: link.titulo || '', fonte_veiculo: link.veiculo || _hostDe(link.url), fonte_url: link.url, fonte_data: link.data || '', idioma: 'pt' });
+  return { ...limpo, status: st, uso: { ok: 'usar', link: 'usar', diverge: 'fonte' }[st] || 'tirar' };
+}
+async function _conferirFatos(itens) {
+  const grupos = [];
+  for (let i = 0; i < itens.length; i += 2) grupos.push(itens.slice(i, i + 2));   // 2 por pedido: cada pedido tem direito a 2 buscas
+  const partes = await Promise.all(grupos.map(async g => {
+    let r = null;
+    try { r = extractJSON(await callClaudeWithSearch(_promptConferirFatos(g), 1600)).itens; } catch (e) { console.warn('Conferência falhou:', e.message); }
+    return g.map(c => _aplicarVeredito(c, Array.isArray(r) ? r.find(x => String(x?.id) === c.id) || (g.length === 1 ? r[0] : null) : null));
+  }));
+  return partes.flat();
+}
+async function _separarFatos(tema) {
+  const r = extractJSON(await callClaude(_promptFatosInsumo(tema), 1500));
+  return (Array.isArray(r.itens) ? r.itens : []).filter(x => String(x?.afirmacao || '').trim()).slice(0, 6)
+    .map((x, i) => ({ id: 'F' + (i + 1), afirmacao: String(x.afirmacao).trim(), tipo: x.tipo === 'proprio' ? 'proprio' : 'fato', manchete_pt: x.manchete_pt || '', ponto: x.ponto || '' }));
+}
+// "Baseado no insumo": o texto conduz; a pesquisa traz quem o apoia, sem trocar de assunto
+const _extraReforco = fatos => `
+O TEXTO DO AUTOR CONDUZ A HISTÓRIA. Traga provas que apoiem, expliquem ou completem o que ele diz, sem mudar de assunto. Se as fontes sérias dizem o contrário do texto, traga isso: não force um apoio que não existe.
+Estes fatos já estão sendo conferidos à parte. Não repita nenhum:
+${fatos.map(c => `- ${c.afirmacao}`).join('\n')}
+${_hojePrompt()}
+`;
+async function _conferirInsumo(tema, aoConferir) {
+  const itens = await _separarFatos(tema), fatos = itens.filter(c => c.tipo === 'fato');
+  if (fatos.length && aoConferir) await aoConferir(fatos);
+  const ok = fatos.length ? await _conferirFatos(fatos) : [];
+  return itens.map(c => ok.find(x => x.id === c.id) || { ...c, status: 'proprio', uso: 'usar' });
+}
+// Com "Pesquisar fontes externas", confere junto quando a pessoa colou um texto de verdade (não só um tema nem uma notícia do Em alta)
+const _confereJunto = () => S.fonteMode !== 'fiel' && !S.trendSource && _insumoAtual().trim().length >= 200;
+
+// O fato, do jeito que a pessoa decidiu, vira prova. No modo pesquisa as provas já vêm da busca: só entra o que foi corrigido ou ganhou fonte
+function _provaDoFato(c) {
+  if (c.uso === 'tirar') return null;
+  const informada = c.uso === 'manter' && !!c.minhaFonte;
+  if (S.fonteMode !== 'fiel' && c.uso !== 'fonte' && !informada) return null;
+  const base = { fato: c.id, manchete_pt: c.manchete_pt || c.ponto || '', ponto: c.ponto || '', sustenta: '', uso: 'texto', idioma: c.idioma || 'pt' };
+  if (c.uso === 'manter' || c.status === 'proprio') return { ...base, dado: c.afirmacao, origem: c.minhaFonte || 'Seu material', fonte_titulo: '', fonte_veiculo: c.minhaFonte || 'Material enviado', fonte_url: c.minhaUrl || '', fonte_data: '' };
+  return { ...base, manchete_pt: c.uso === 'fonte' ? (c.fonte_titulo || '') : base.manchete_pt, dado: c.dado, origem: c.origem, fonte_titulo: c.fonte_titulo, fonte_veiculo: c.fonte_veiculo, fonte_url: c.fonte_url, fonte_data: c.fonte_data };
+}
+function decidirFato(id, uso) {
+  const c = _fatosConf().find(x => x.id === id); if (!c) return;
+  c.uso = uso; c.decidido = true; c.editando = false;
+  if (uso !== 'manter') { c.minhaFonte = ''; c.minhaUrl = ''; }
+  _atualizarProvaDoFato(c);
+}
+function _atualizarProvaDoFato(c) {
+  const e = S.espinha, lista = _provasList(), i = lista.findIndex(p => p.fato === c.id), nova = _provaDoFato(c);
+  if (nova && i >= 0) lista[i] = { ...nova, id: lista[i].id, uso: lista[i].uso === 'fora' ? 'texto' : lista[i].uso };
+  else if (nova) lista.push(_normProvas([nova], lista.map(p => p.id))[0]);
+  else if (i >= 0) lista.splice(i, 1);
+  e.provasFontes = lista;
+  _syncProofSources(); renderEspinha(); autoSave();
+}
+function informarFonte(id) { const c = _fatosConf().find(x => x.id === id); if (!c) return; c.editando = !c.editando; renderEspinha(); document.getElementById('cf-nome-' + id)?.focus(); }
+function salvarMinhaFonte(id) {
+  const c = _fatosConf().find(x => x.id === id); if (!c) return;
+  const nome = document.getElementById('cf-nome-' + id).value.trim(), url = document.getElementById('cf-url-' + id).value.trim();
+  if (!nome) { document.getElementById('cf-nome-' + id).focus(); return; }
+  c.minhaFonte = nome.slice(0, 80); c.minhaUrl = /^https?:\/\/\S+$/i.test(url) ? url : '';
+  decidirFato(id, 'manter');
+}
+async function reconferirFato(id) {
+  const lista = _fatosConf(), i = lista.findIndex(x => x.id === id); if (i < 0) return;
+  startStepLoading({ etapa: 1, total: 1, label: 'Conferindo de novo na web', modo: 'busca', estSeg: 20 });
+  const [novo] = await _conferirFatos([lista[i]]);
+  await finishStepLoading();
+  lista[i] = novo; _atualizarProvaDoFato(novo);
+}
+// Vai em todo pedido que também leva o texto original: sem isto, o dado barrado voltava por ali
+function _regraConferencia(lista) {
+  const l = (lista || _fatosConf()).map(c => {
+    if (c.uso === 'tirar') return `- NÃO USE, nem com outras palavras: "${c.afirmacao}" (nenhuma fonte confirmou)`;
+    if (c.uso === 'fonte') return `- NÃO USE: "${c.afirmacao}". O CERTO É: ${c.dado} (${c.origem || c.fonte_veiculo})`;
+    if (c.uso === 'manter' && !c.minhaFonte) return `- "${c.afirmacao}" é afirmação do autor, sem fonte: não atribua a instituto, estudo ou veículo`;
+    return '';
+  }).filter(Boolean);
+  return l.length ? `\nCONFERÊNCIA DOS FATOS (vale mais que o MATERIAL, o INSUMO e as EVIDÊNCIAS, mesmo que eles digam outra coisa):\n${l.join('\n')}\n` : '';
+}
+// Números que só existem em afirmações barradas
+function _numsBarrados() {
+  const fora = _fatosConf().filter(c => c.uso === 'tirar' || c.uso === 'fonte');
+  if (!fora.length) return [];
+  const bons = new Set(_numsDe([..._provasList().map(p => p.dado), ..._fatosConf().filter(c => !fora.includes(c)).map(c => c.afirmacao)].join(' ')));
+  return _numsDe(fora.map(c => c.afirmacao).join(' ')).filter(n => !bons.has(n));
+}
+const CONF_STATUS = { ok: ['ok', 'Confirmado'], link: ['ok', 'Da matéria que você enviou'], diverge: ['ruim', 'A fonte diz outra coisa'], nao: ['duvida', 'Não encontrei fonte'], erro: ['duvida', 'Não consegui conferir'], proprio: ['seu', 'Informação sua'] };
+function _conferenciaHtml(e) {
+  const l = e.conferencia;
+  if (!l) return '';
+  const bt = (c, uso, txt) => `<button type="button" class="${c.uso === uso && !(uso === 'manter' && c.minhaFonte) ? 'on' : ''}" aria-pressed="${c.uso === uso && !(uso === 'manter' && c.minhaFonte)}" onclick="decidirFato('${c.id}','${uso}')">${txt}</button>`;
+  const att = s => _escHtml(s || '').replace(/"/g, '&quot;');
+  const fonte = c => c.fonte_url ? `<a href="${att(c.fonte_url)}" target="_blank" rel="noopener">↗ ${_escHtml(_vizFonte(c) || 'Ver fonte')}</a>` : '';
+  const item = c => {
+    const [cls, rot] = CONF_STATUS[c.status] || CONF_STATUS.nao, duvida = c.status === 'nao' || c.status === 'erro';
+    return `<div class="cf-item"><span class="cf-pill ${cls}">${rot}</span>
+      <div class="cf-txt ${c.uso === 'tirar' || c.uso === 'fonte' ? 'cf-fora' : ''}">${_escHtml(c.afirmacao)}</div>
+      ${c.status === 'diverge' ? `<div class="cf-diz"><b>A fonte diz:</b> ${_escHtml(c.dado)}${c.diferenca ? ` <span>(${_escHtml(c.diferenca)})</span>` : ''}</div>` : ''}
+      ${fonte(c)}
+      ${duvida || c.status === 'diverge' ? `<div class="cf-acts" role="group" aria-label="O que fazer com esta afirmação">
+        ${c.status === 'diverge' ? bt(c, 'fonte', 'Usar o dado da fonte') : ''}${bt(c, 'tirar', 'Deixar fora')}${bt(c, 'manter', duvida ? 'Manter sem fonte' : 'Manter o meu')}
+        <button type="button" class="${c.minhaFonte ? 'on' : ''}" aria-expanded="${!!c.editando}" onclick="informarFonte('${c.id}')">${c.minhaFonte ? `Fonte: ${_escHtml(c.minhaFonte)}` : 'Informar a fonte'}</button>
+        ${c.status === 'erro' ? `<button type="button" onclick="reconferirFato('${c.id}')">Conferir de novo</button>` : ''}</div>
+        ${c.editando ? `<div class="cf-form"><input id="cf-nome-${c.id}" aria-label="Nome da fonte" placeholder="Quem publicou (ex.: IBGE, 2024)" value="${att(c.minhaFonte)}"/><input id="cf-url-${c.id}" type="url" aria-label="Link da fonte" placeholder="Link (opcional)" value="${att(c.minhaUrl)}"/><button type="button" onclick="salvarMinhaFonte('${c.id}')">Salvar</button></div>` : ''}` : ''}
+    </div>`;
+  };
+  const rever = l.filter(c => ['nao', 'erro', 'diverge'].includes(c.status)), resto = l.filter(c => !rever.includes(c));
+  return `<div class="espinha-card cf-card">
+    <div class="triagem-header"><div class="triagem-title">Conferência do seu texto</div></div>
+    <div class="olhares-body">
+      <p class="olhares-nota">${!l.length ? 'Seu texto é de opinião ou reflexão. Não há fato para conferir, então ele segue sem fontes.'
+        : rever.length ? `${rever.length === 1 ? '1 informação precisa' : rever.length + ' informações precisam'} da sua atenção. O que não tem fonte fica fora do carrossel, a não ser que você decida manter.`
+        : 'Nada para corrigir no que o seu texto afirma.'}</p>
+      ${rever.map(item).join('')}
+      ${resto.length ? (rever.length ? `<details class="cf-resto"><summary>Ver ${resto.length === 1 ? 'a outra informação' : `as outras ${resto.length} informações`}</summary>${resto.map(item).join('')}</details>` : resto.map(item).join('')) : ''}
+    </div></div>`;
 }
 
 function _promptProvas(tema, argumento, qtd, extra) {
@@ -6037,7 +6221,7 @@ function renderEspinha() {
   // Build provas with inline source citations
   const provasList = _provasList();
   const provasHtml = provasList.length > 0
-    ? `<div style="font-size:0.7rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Escolha como cada prova entra no carrossel. Sugestão: até 2 cards de prova, cada um sobre um ponto diferente.</div>` + provasList.map(p => `
+    ? `<div style="font-size:0.7rem;color:var(--muted);margin-bottom:10px;line-height:1.5">Escolha como cada prova entra no carrossel. A fonte aparece pequena no rodapé do card.</div>` + provasList.map(p => `
         <div class="${p.uso === 'fora' ? 'pv-off' : ''}" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);last-child:border:none">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">${_provaUsoChips(p, 'espinha')}${p.ponto ? `<span style="font-size:0.62rem;color:var(--muted)">${_escHtml(p.ponto)}</span>` : ''}</div>
           ${p.manchete_pt ? `<div style="font-family:Georgia,serif;font-weight:700;margin-bottom:3px">${_escHtml(p.manchete_pt)}</div>` : ''}
@@ -6058,7 +6242,8 @@ function renderEspinha() {
   const sourcesForDisplay = [...allSources, ...proofSrcs];
   const srcHtml = sourcesForDisplay.length ? buildSourcesHtmlFromList(sourcesForDisplay) : buildSourcesHtml();
 
-  document.getElementById('canvas').innerHTML = `${_olharesHtml(e)}
+  const conf = _conferenciaHtml(e), confTopo = (e.conferencia || []).some(c => ['nao', 'erro', 'diverge'].includes(c.status));
+  document.getElementById('canvas').innerHTML = `${confTopo ? conf : ''}${_olharesHtml(e)}${confTopo ? '' : conf}
     <div class="espinha-card">
       <div class="triagem-header"><div class="triagem-title">Espinha Dorsal</div>${e.olhares?.length ? '' : '<div class="step-badge">ETAPA 2</div>'}</div>
       <table class="triagem-table">
@@ -6141,7 +6326,8 @@ EVIDÊNCIAS DA TRIAGEM:
 ${(t.evidencias || []).join('\n')}
 
 INSUMO ORIGINAL (trecho):
-"${(S.insumoFinal || S.insumo || '').substring(0, 3000)}"`;
+"${(S.insumoFinal || S.insumo || '').substring(0, 3000)}"
+${_regraConferencia()}`;
 }
 
 const ROTEIRO_REGRAS = `REGRAS DE ESCRITA:
@@ -6553,6 +6739,7 @@ const _normNum = n => n.replace(/[.,]$/, '').replace(/[.\s]/g, '').replace(',', 
 const _numsDe = t => (_plainText(t || '').match(/\d[\d.,]*/g) || []).map(_normNum).filter(Boolean);
 function _numerosSemProva(texto, corpus) {
   const base = new Set(_numsDe(corpus));
+  _numsBarrados().forEach(n => base.delete(n));
   return (_plainText(texto).match(/\d[\d.,]*\s*(%|mil|milh[õo]es|bilh[õo]es|vezes|x\b)?/gi) || [])
     .map(s => s.trim()).filter(s => {
       const n = _normNum(s.match(/\d[\d.,]*/)[0]);
@@ -6611,7 +6798,7 @@ Preserve as marcações **assim** exatamente como estão (não crie nem apague *
 
 PROVAS: ${provas.map(p => `${p.id}) ${p.dado} (Fonte: ${p.origem || p.fonte_veiculo || 'sem fonte'})`).join(' | ') || 'nenhuma'}
 INSUMO (trecho): "${(S.insumoFinal || S.insumo || '').substring(0, 2500)}"
-${(S.triagem?.evidencias || []).length ? `OUTROS FATOS LEVANTADOS: ${S.triagem.evidencias.join(' | ').slice(0, 1500)}\n` : ''}${S.espinha?.meuOlhar?.trim() ? `PALAVRAS DO AUTOR (opinião dele, pode aparecer como leitura do perfil): "${S.espinha.meuOlhar.trim().slice(0, 800)}"\n` : ''}NÚMEROS JÁ CONFIRMADOS NA PESQUISA: ${[...new Set(_numsDe(corpusRev))].slice(0, 120).join(', ') || 'nenhum'}
+${_regraConferencia()}${(S.triagem?.evidencias || []).length ? `OUTROS FATOS LEVANTADOS: ${S.triagem.evidencias.join(' | ').slice(0, 1500)}\n` : ''}${S.espinha?.meuOlhar?.trim() ? `PALAVRAS DO AUTOR (opinião dele, pode aparecer como leitura do perfil): "${S.espinha.meuOlhar.trim().slice(0, 800)}"\n` : ''}NÚMEROS JÁ CONFIRMADOS NA PESQUISA: ${[...new Set(_numsDe(corpusRev))].slice(0, 120).join(', ') || 'nenhum'}
 ${locais.length ? `PONTOS JÁ DETECTADOS AUTOMATICAMENTE (confira e corrija se der): ${locais.map(a => `[${a.id}] "${a.trecho}" — ${a.motivo}`).join(' | ')}\n` : ''}
 CAMPOS (id: texto):
 ${campos.map(c => `${c.id}: ${c.texto}`).join('\n')}
@@ -6785,7 +6972,7 @@ function _roteiroProvasHtml(ed) {
       </div>
     </div>`).join('');
   return `<div class="rt-list rt-provas">
-    <div class="rt-provas-head">Provas · as marcadas como card viram o box de evidência</div>
+    <div class="rt-provas-head">Provas · a fonte aparece pequena no rodapé do card</div>
     ${itens || '<div class="rt-blk" style="font-size:0.78rem;color:var(--muted)">Nenhuma prova pesquisada ainda.</div>'}
     <div class="rt-blk"><div class="rt-acts" style="margin-left:0;justify-content:flex-start">
       <button onclick="buscarOutraProva(null)" ${lista.length >= 5 ? 'disabled' : ''}>${S.fonteMode === 'fiel' ? '+ Buscar uma prova na web (fora do seu material)' : '+ Buscar mais uma prova'}</button>
@@ -8582,7 +8769,14 @@ function setVizCampo(idx, campo, valor) {
 
 // ── FONTE NO RODAPÉ ──
 // Uma linha bem pequena embaixo do card: card.fonte = { visible, text }. Com a caixa de notícia ligada não aparece (ela já mostra a fonte).
-function _fonteTexto(card) { return (card?.fonte ? (card.fonte.visible ? card.fonte.text : '') : (_vizOn(card) ? card.viz.fonte : '') || '').trim(); }
+// O texto que a própria pessoa enviou não é fonte para quem lê: só vale o veículo ou a origem de verdade
+const _RE_MATERIAL = /^\s*((seu|meu|o)\s+)?(material|matéria|texto|conteúdo|insumo)(\s+(enviad[oa]|fornecid[oa]|próprio|do usuário|do autor).*)?\s*$/i;
+const _SEM_INFO = /n[ãa]o\s+(informad|dispon|identificad|consta)|sem data|desconhecid|^\s*(s\/d|n\/[ad]|-+)\s*$/i;
+const _nomeFonte = pv => [pv?.fonte_veiculo, pv?.origem].map(n => (n || '').trim()).find(n => n && !_RE_MATERIAL.test(n) && !_SEM_INFO.test(n)) || '';
+function _fonteTexto(card) {
+  const t = ((card?.fonte ? (card.fonte.visible ? card.fonte.text : '') : (_vizOn(card) ? card.viz.fonte : '')) || '').trim();
+  return _RE_MATERIAL.test(t) ? '' : t;
+}
 function _fonteOn(card) { return !!_fonteTexto(card) && !card.cta?.visible && !(card.avatar?.visible && card.avatar.placement === 'bottom') && !_evidenceOn(card); }
 function _fonteDasProvas(ids) {
   const nomes = (ids || []).map(id => _provasList().find(p => p.id === id)).filter(p => p && p.uso !== 'fora').map(_vizFonte).filter(Boolean);
@@ -8642,7 +8836,7 @@ function _linhaFontes() {
   const todas = _provasList().filter(p => p.uso !== 'fora');
   const ids = new Set((S.cards || []).flatMap(c => [...(c.provas || []), _evidenceOn(c) ? c.evidence.provaId : '', _vizOn(c) ? c.viz.provaId : '']).filter(Boolean));
   const usadas = todas.filter(p => ids.has(p.id));
-  const nomes = (usadas.length ? usadas : todas).map(p => (p.fonte_veiculo || p.origem || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim()).filter(n => n && !/^material enviado$/i.test(n));
+  const nomes = (usadas.length ? usadas : todas).map(p => _nomeFonte(p).replace(/\s*\([^)]*\)/g, '').split(',')[0].trim()).filter(Boolean);
   return nomes.length ? 'Fontes: ' + [...new Set(nomes)].slice(0, 6).join(', ') : '';
 }
 const _RE_FONTES = /\n*^Fontes: [^\n]*$/m;
@@ -8665,7 +8859,8 @@ function alternarFontesDesc() {
 
 // Veículo e data, sem repetir a data quando ela já vem no nome do veículo
 function _vizFonte(pv) {
-  const nome = (pv.fonte_veiculo || pv.origem || '').trim(), data = (pv.fonte_data || '').trim(), ano = data.match(/\d{4}/)?.[0];
+  const nome = _nomeFonte(pv), data = _SEM_INFO.test(pv.fonte_data || '') ? '' : (pv.fonte_data || '').trim(), ano = data.match(/\d{4}/)?.[0];
+  if (!nome) return '';
   return [nome, data && !(ano && nome.includes(ano)) ? data : ''].filter(Boolean).join(', ');
 }
 
@@ -13261,7 +13456,7 @@ ${cardsTxt}
 ${provas ? `\nPROVAS (dados pesquisados, com fonte):\n${provas}\n` : ''}
 INSUMO ORIGINAL (trecho):
 "${(S.insumoFinal || S.insumo || '').substring(0, 1500)}"
-
+${_regraConferencia()}
 REGRAS DE VERDADE (obrigatórias):
 - Use SOMENTE fatos, nomes, números e cenas que estão nos CARDS, nas PROVAS ou no INSUMO. Não acrescente nada.
 - PROIBIDO inventar consequências, cenas ou detalhes ("as filas continuaram", "o app travava", "o atendimento seguia igual") se não estão escritos acima.
